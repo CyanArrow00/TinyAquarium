@@ -171,8 +171,9 @@
       x,
       phase: index * 1.6,
       rate: 3.5,
-      targetRate: randomBetween(2.8, 4.2),
-      secondsUntilRateChange: randomBetween(1.1, 2.7),
+      drive: randomBetween(4.45, 5.65),
+      turnDrag: randomBetween(2.05, 3),
+      secondsUntilCurrentChange: randomBetween(1.5, 3.3),
       glyphs: Array.from(rippleFrames[0], () => ({ lift: 0, velocity: 0 })),
     }));
 
@@ -182,12 +183,19 @@
 
     function advanceSurface(dt) {
       for (const ripple of ripples) {
-        ripple.secondsUntilRateChange -= dt;
-        if (ripple.secondsUntilRateChange <= 0) {
-          ripple.targetRate = randomBetween(2.8, 4.2);
-          ripple.secondsUntilRateChange += randomBetween(1.1, 2.7);
+        ripple.secondsUntilCurrentChange -= dt;
+        if (ripple.secondsUntilCurrentChange <= 0) {
+          ripple.drive = randomBetween(4.45, 5.65);
+          ripple.turnDrag = randomBetween(2.05, 3);
+          ripple.secondsUntilCurrentChange += randomBetween(1.5, 3.3);
         }
-        ripple.rate += (ripple.targetRate - ripple.rate) * (1 - Math.exp(-2 * dt));
+
+        // Drag peaks in the two ^ frames, where the crest reverses.
+        const turnAngle = (ripple.phase - 2.45) * 4 * Math.PI / rippleFrames.length;
+        const turnPressure = (1 + Math.cos(turnAngle)) / 2;
+        const drag = 1 + ripple.turnDrag * turnPressure ** 3;
+        const speed = ripple.drive / drag;
+        ripple.rate += (speed - ripple.rate) * (1 - Math.exp(-4.5 * drag * dt));
         ripple.phase = (ripple.phase + ripple.rate * dt) % rippleFrames.length;
 
         const { glyphs } = ripple;
