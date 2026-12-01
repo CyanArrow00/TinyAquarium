@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#050a09">
+  <meta name="theme-color" content="#242424">
   <title>Tiny Aquarium</title>
   <style>
     :root {
@@ -17,7 +17,8 @@
       --ivory: #fff4e1;
       --lime: #f1ff5e;
       --deep: color-mix(in srgb, var(--kelp) 20%, black);
-      background: var(--deep);
+      --tank-background: #242424;
+      background: var(--tank-background);
     }
 
     body { margin: 0; overflow: hidden; }
@@ -30,12 +31,11 @@
       isolation: isolate;
       overflow: hidden;
       margin: 0;
-      background:
-        radial-gradient(ellipse at 32% 0%, color-mix(in srgb, var(--indigo) 16%, transparent), transparent 52%),
-        var(--deep);
+      background: var(--tank-background);
       color: var(--blue);
       font: clamp(12px, 2.55vmin, 25px) / 1 "IBM Plex Mono", "Courier Prime", Menlo, Consolas, monospace;
       font-variant-ligatures: none;
+      filter: url(#crt-rgb);
       cursor: crosshair;
       user-select: none;
       touch-action: manipulation;
@@ -46,14 +46,22 @@
       outline-offset: -3px;
     }
 
-    .tank::after {
+    main::after {
+      --crt-grid-period: var(--crt-cell-size, 6.3px);
+      --crt-grid-band: calc(var(--crt-grid-period) / 3);
       content: "";
-      position: absolute;
+      position: fixed;
       inset: 0;
       background:
-        repeating-linear-gradient(0deg, #0004 0 1.4px, transparent 1.4px 4.2px),
-        repeating-linear-gradient(90deg, color-mix(in srgb, var(--indigo) 4%, transparent) 0 1.4px, transparent 1.4px 2.8px, color-mix(in srgb, var(--blue) 2%, transparent) 2.8px 4.2px),
-        radial-gradient(ellipse at 50% 44%, transparent 55%, #0008 100%);
+        repeating-linear-gradient(
+          0deg, #0004 0 var(--crt-grid-band), transparent var(--crt-grid-band) var(--crt-grid-period)
+        ),
+        repeating-linear-gradient(
+          90deg,
+          color-mix(in srgb, var(--indigo) 4%, transparent) 0 var(--crt-grid-band),
+          transparent var(--crt-grid-band) calc(var(--crt-grid-band) * 2),
+          color-mix(in srgb, var(--blue) 2%, transparent) calc(var(--crt-grid-band) * 2) var(--crt-grid-period)
+        );
       pointer-events: none;
     }
 
@@ -106,11 +114,11 @@
     .cursor { color: var(--ivory); --glow: var(--ice); }
 
     @media (max-width: 34rem) {
-      .tank::after { opacity: .65; }
+      main::after { opacity: .65; }
     }
 
     @media (prefers-contrast: more) {
-      .tank::after { opacity: .25; }
+      main::after { opacity: .25; }
     }
   </style>
 </head>
@@ -118,6 +126,18 @@
   <main>
     <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。点击投喂，方向键移动投喂点，空格投喂，P 键暂停或继续"><span id="frame" aria-hidden="true"></span><span class="cell-size" aria-hidden="true"></span></pre>
   </main>
+
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+    <filter id="crt-rgb" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" values=".72 0 0 0 0  0 1 0 0 0  0 0 .72 0 0  0 0 0 1 0" result="center"/>
+      <feOffset in="SourceGraphic" dx="-1" result="shiftedLeft"/>
+      <feColorMatrix in="shiftedLeft" values=".28 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red"/>
+      <feOffset in="SourceGraphic" dx="1" result="shiftedRight"/>
+      <feColorMatrix in="shiftedRight" values="0 0 0 0 0  0 0 0 0 0  0 0 .28 0 0  0 0 0 1 0" result="blue"/>
+      <feComposite in="red" in2="blue" operator="arithmetic" k2="1" k3="1" result="fringes"/>
+      <feComposite in="center" in2="fringes" operator="arithmetic" k2="1" k3="1"/>
+    </filter>
+  </svg>
 
   <script>
     'use strict';
@@ -136,6 +156,7 @@
     const sectionDelay = .05;
 
     const tank = document.querySelector('#tank');
+    const screen = tank.parentElement;
     const frame = document.querySelector('#frame');
     const cellSize = document.querySelector('.cell-size');
 
@@ -451,8 +472,16 @@
       }
     }
 
+    function resizeCrt(height) {
+      const dpr = window.devicePixelRatio;
+      const originalPixels = Math.max(3, Math.round(height * (4.2 / 900) * dpr));
+      const pixels = Math.round(originalPixels * 1.5);
+      screen.style.setProperty('--crt-cell-size', `${pixels / dpr}px`);
+    }
+
     function resizeTank() {
       const bounds = tank.getBoundingClientRect();
+      resizeCrt(bounds.height);
       const cell = cellSize.getBoundingClientRect();
       const nextColumns = Math.max(9, Math.floor(bounds.width / cell.width));
       const nextRows = Math.max(8, Math.floor(bounds.height / cell.height));
@@ -484,6 +513,13 @@
       cursor.y = Math.round(cursor.y * scaleY);
       scenery = buildScenery();
       draw();
+    }
+
+    function watchCrtResolution() {
+      matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
+        resizeTank();
+        watchCrtResolution();
+      }, { once: true });
     }
 
     function animate(time) {
@@ -569,6 +605,7 @@
     document.addEventListener('visibilitychange', syncAnimation);
     resizeTank();
     new ResizeObserver(resizeTank).observe(tank);
+    watchCrtResolution();
     syncAnimation();
   </script>
 </body>
