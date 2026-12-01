@@ -1,10 +1,10 @@
-TinyAquarium<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#050a09">
-  <title>小小水族馆</title>
+  <title>Tiny Aquarium</title>
   <style>
     :root {
       color-scheme: dark;
@@ -167,19 +167,31 @@ TinyAquarium<!doctype html>
     }
 
     const rippleFrames = ['--~---', '---~--', '----^-', '---~--', '--~---', '-^----'];
-    const ripples = [.05, .3, .54, .82].map(x => ({
+    const ripples = [.05, .3, .54, .82].map((x, index) => ({
       x,
+      phase: index * 1.6,
+      rate: 3.5,
+      targetRate: randomBetween(2.8, 4.2),
+      secondsUntilRateChange: randomBetween(1.1, 2.7),
       glyphs: Array.from(rippleFrames[0], () => ({ lift: 0, velocity: 0 })),
     }));
 
-    function rippleFrame(index) {
-      const phase = Math.floor(elapsed * 3.5 + index * 1.6) % rippleFrames.length;
-      return rippleFrames[phase];
+    function rippleFrame(ripple) {
+      return rippleFrames[Math.floor(ripple.phase)];
     }
 
     function advanceSurface(dt) {
-      ripples.forEach(({ glyphs }, index) => {
-        const text = rippleFrame(index);
+      for (const ripple of ripples) {
+        ripple.secondsUntilRateChange -= dt;
+        if (ripple.secondsUntilRateChange <= 0) {
+          ripple.targetRate = randomBetween(2.8, 4.2);
+          ripple.secondsUntilRateChange += randomBetween(1.1, 2.7);
+        }
+        ripple.rate += (ripple.targetRate - ripple.rate) * (1 - Math.exp(-2 * dt));
+        ripple.phase = (ripple.phase + ripple.rate * dt) % rippleFrames.length;
+
+        const { glyphs } = ripple;
+        const text = rippleFrame(ripple);
         glyphs.forEach((glyph, column) => {
           const crest = text[column] === '^' ? -.16 : text[column] === '~' ? -.095 : 0;
           const leftLift = glyphs[column - 1]?.lift ?? 0;
@@ -189,20 +201,21 @@ TinyAquarium<!doctype html>
           glyph.velocity += (pull + coupling - glyph.velocity * 5.4) * dt;
         });
         for (const glyph of glyphs) glyph.lift += glyph.velocity * dt;
-      });
+      }
     }
 
     function drawSurface(grid) {
-      ripples.forEach(({ x, glyphs }, index) => {
+      for (const ripple of ripples) {
+        const { x, glyphs } = ripple;
         const start = Math.round(x * right);
-        const text = rippleFrame(index);
+        const text = rippleFrame(ripple);
         glyphs.forEach(({ lift }, column) => {
           const leftLift = glyphs[column - 1]?.lift ?? 0;
           const rightLift = glyphs[column + 1]?.lift ?? 0;
           const sway = subcell((rightLift - leftLift) * .4);
           place(grid, start + column, 1, text[column], 'surface', sway, subcell(lift));
         });
-      });
+      }
     }
 
     const plants = [
