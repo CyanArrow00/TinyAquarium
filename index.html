@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050a09">
+  <title>小小水族馆</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --amber: #ffc349;
+      --indigo: #525ea7;
+      --blue: #5facd3;
+      --ice: #97dde9;
+      --kelp: #1a312c;
+      --teal: #428475;
+      --ivory: #fff4e1;
+      --lime: #f1ff5e;
+      --deep: color-mix(in srgb, var(--kelp) 20%, black);
+      background: var(--deep);
+    }
+
+    body { margin: 0; overflow: hidden; }
+
+    .tank {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      isolation: isolate;
+      overflow: hidden;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 32% 0%, color-mix(in srgb, var(--indigo) 16%, transparent), transparent 52%),
+        var(--deep);
+      color: var(--blue);
+      font: clamp(12px, 2.55vmin, 25px) / 1 "IBM Plex Mono", "Courier Prime", Menlo, Consolas, monospace;
+      font-variant-ligatures: none;
+      cursor: crosshair;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .tank:focus-visible {
+      outline: 1px solid var(--ice);
+      outline-offset: -3px;
+    }
+
+    .tank::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(0deg, #0004 0 1.4px, transparent 1.4px 4.2px),
+        repeating-linear-gradient(90deg, color-mix(in srgb, var(--indigo) 4%, transparent) 0 1.4px, transparent 1.4px 2.8px, color-mix(in srgb, var(--blue) 2%, transparent) 2.8px 4.2px),
+        radial-gradient(ellipse at 50% 44%, transparent 55%, #0008 100%);
+      pointer-events: none;
+    }
+
+    #frame {
+      display: block;
+      width: max-content;
+      white-space: pre;
+      pointer-events: none;
+    }
+
+    .cell-size {
+      position: absolute;
+      width: 1ch;
+      height: 1lh;
+      visibility: hidden;
+    }
+
+    #frame > [style] {
+      position: relative;
+      left: calc(var(--sway, 0) * 1ch);
+      top: calc(var(--lift, 0) * 1lh);
+    }
+
+    #frame > span {
+      text-shadow:
+        0 0 .07em color-mix(in srgb, var(--glow, transparent) 40%, transparent),
+        0 0 .18em color-mix(in srgb, var(--glow, transparent) 16%, transparent);
+    }
+
+    #frame > :is(.bubble, .weed, .coral, .sand, .gold, .blue, .ice, .ivory, .food) {
+      text-shadow:
+        0 0 .06em var(--glow),
+        0 0 .13em color-mix(in srgb, var(--glow) 68%, transparent);
+    }
+
+    .surface { color: color-mix(in srgb, var(--blue) 62%, var(--deep)); --glow: var(--blue); }
+    .coral { color: color-mix(in srgb, var(--blue) 62%, var(--deep)); --glow: var(--indigo); }
+    .bubble { color: color-mix(in srgb, var(--ice) 52%, var(--deep)); --glow: var(--blue); }
+    .weed { color: var(--teal); --glow: var(--teal); }
+    .sand { color: color-mix(in srgb, var(--teal) 66%, var(--deep)); --glow: var(--teal); }
+    .silt { color: color-mix(in srgb, var(--indigo) 56%, var(--deep)); }
+    .gold { --glow: var(--amber); }
+    .blue { --glow: var(--blue); }
+    .ice { --glow: var(--ice); }
+    .ivory { --pigment: var(--ivory); --glow: var(--amber); }
+    :is(.gold, .blue, .ice, .ivory) {
+      color: color-mix(in srgb, var(--pigment, var(--glow)) 89%, var(--deep));
+    }
+    .food { color: var(--lime); --glow: var(--lime); }
+    .cursor { color: var(--ivory); --glow: var(--ice); }
+
+    @media (max-width: 34rem) {
+      .tank::after { opacity: .65; }
+    }
+
+    @media (prefers-contrast: more) {
+      .tank::after { opacity: .25; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。点击投喂，方向键移动投喂点，空格投喂，P 键暂停或继续"><span id="frame" aria-hidden="true"></span><span class="cell-size" aria-hidden="true"></span></pre>
+  </main>
+
+  <script>
+    'use strict';
+
+    let columns = 54;
+    let rows = 26;
+    const left = 0;
+    const waterTop = 0;
+    let right = columns - 1;
+    let waterBottom = rows - 1;
+    const maxFood = 6;
+    const feedInterval = 800;
+    const foodLifetime = 12;
+    let sightDistance = 28;
+    const verticalScale = 1.4;
+    const sectionDelay = .05;
+
+    const tank = document.querySelector('#tank');
+    const frame = document.querySelector('#frame');
+    const cellSize = document.querySelector('.cell-size');
+
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const randomBetween = (min, max) => min + Math.random() * (max - min);
+    const subcell = value => Math.round(value * 32) / 32;
+
+    function place(grid, x, y, text, ink, sway = 0, lift = 0) {
+      for (const glyph of text) {
+        if (x >= left && x <= right) grid[y][x] = { glyph, ink, sway, lift };
+        x += 1;
+      }
+    }
+
+    function buildScenery() {
+      const empty = { glyph: ' ', ink: '', sway: 0, lift: 0 };
+      const grid = Array.from({ length: rows }, () => Array(columns).fill(empty));
+      for (const [x, y, particles] of [
+        [.17, .10, '`-..'], [.64, .11, '.-`'], [.15, .26, '.'], [.45, .22, '.  .'],
+        [.83, .40, '..'], [.09, .49, '. .'], [.54, .54, '.'], [.70, .66, '. .'], [.36, .79, '.   .'],
+      ]) {
+        place(grid, Math.round(x * right), Math.round(y * waterBottom), particles, 'silt');
+      }
+
+      const rock = Math.round(right * .36);
+      place(grid, rock, waterBottom - 2, '__', 'sand');
+      place(grid, rock - 2, waterBottom - 1, '._/  \\_.', 'sand');
+      return grid;
+    }
+
+    const rippleFrames = ['--~---', '---~--', '----^-', '---~--', '--~---', '-^----'];
+    const ripples = [.05, .3, .54, .82].map(x => ({
+      x,
+      glyphs: Array.from(rippleFrames[0], () => ({ lift: 0, velocity: 0 })),
+    }));
+
+    function rippleFrame(index) {
+      const phase = Math.floor(elapsed * 3.5 + index * 1.6) % rippleFrames.length;
+      return rippleFrames[phase];
+    }
+
+    function advanceSurface(dt) {
+      ripples.forEach(({ glyphs }, index) => {
+        const text = rippleFrame(index);
+        glyphs.forEach((glyph, column) => {
+          const crest = text[column] === '^' ? -.16 : text[column] === '~' ? -.095 : 0;
+          const leftLift = glyphs[column - 1]?.lift ?? 0;
+          const rightLift = glyphs[column + 1]?.lift ?? 0;
+          const pull = (crest - glyph.lift) * 36;
+          const coupling = (leftLift + rightLift - 2 * glyph.lift) * 17;
+          glyph.velocity += (pull + coupling - glyph.velocity * 5.4) * dt;
+        });
+        for (const glyph of glyphs) glyph.lift += glyph.velocity * dt;
+      });
+    }
+
+    function drawSurface(grid) {
+      ripples.forEach(({ x, glyphs }, index) => {
+        const start = Math.round(x * right);
+        const text = rippleFrame(index);
+        glyphs.forEach(({ lift }, column) => {
+          const leftLift = glyphs[column - 1]?.lift ?? 0;
+          const rightLift = glyphs[column + 1]?.lift ?? 0;
+          const sway = subcell((rightLift - leftLift) * .4);
+          place(grid, start + column, 1, text[column], 'surface', sway, subcell(lift));
+        });
+      });
+    }
+
+    const plants = [
+      { x: .16, ink: 'weed', phase: .4, lines: [
+        [-2, '|'], [-2, String.raw`\ |`], [-4, String.raw`|  \| /`], [-4, String.raw`\   |/`],
+        [-3, String.raw`\  |  /`], [-2, String.raw`\ | /`], [-1, String.raw`\|/`],
+      ] },
+      { x: .71, ink: 'coral', phase: 2.5, lines: [
+        [-3, 'Y     Y'], [-3, '|  Y  |'], [-2, String.raw`\ | /`], [-1, String.raw`\|/`], [0, '|'],
+      ] },
+      { x: .89, ink: 'weed', phase: 4, lines: [
+        [0, ' /'], [-1, String.raw`\  |`], [-1, String.raw` \ |`],
+        [-1, '|  /'], [-2, String.raw`\| /`], [-1, String.raw`\|/`],
+      ] },
+    ];
+    const pebbles = [.04, .07, .11, .23, .26, .30, .47, .52, .55, .61, .64, .76, .81, .94, .97];
+
+    function drawReef(grid) {
+      for (const plant of plants) {
+        const anchor = Math.round(plant.x * right);
+        const current = Math.sin(elapsed * .89 + plant.phase);
+        plant.lines.forEach(([offset, text], index) => {
+          const height = plant.lines.length - 1 - index;
+          const sway = Math.round(current * Math.min(1.25, height * .23)) * .4;
+          place(grid, anchor + offset, waterBottom - 1 - height, text, plant.ink, sway);
+        });
+      }
+
+      pebbles.forEach((x, index) => {
+        const cycle = (elapsed + index * 2.37) % (6.7 + index % 4 * .8);
+        const tremble = cycle < .16;
+        const glyph = index % 3 === 0 && !tremble ? '_' : '.';
+        place(grid, Math.round(x * right), waterBottom - 1 - Number(tremble), glyph, 'sand');
+      });
+    }
+
+    function createFish(x, y, facesRight, speed, ink, leftSprite, rightSprite, target) {
+      return {
+        x, y, facesRight, speed, ink, leftSprite, rightSprite, target,
+        radius: (rightSprite.length - 1) / 2,
+        tailSection: rightSprite.length - 3,
+        vx: facesRight ? speed : -speed,
+        vy: 0,
+        swimPhase: x * .23,
+        headTrail: [{ time: 0, x, y }],
+      };
+    }
+
+    let scenery;
+    const fish = [
+      createFish(12, 8, true, 3.6, 'gold', '<o)))><', '><(((o>', { x: 27, y: 6 }),
+      createFish(40, 7, false, 3.2, 'blue', '<o}}}><', '><{{{o>', { x: 25, y: 11 }),
+      createFish(29, 17, true, 2.9, 'ivory', '<o)=<', '>=(o>', { x: 42, y: 13 }),
+      createFish(17, 15, false, 3.4, 'ice', '<o)><', '><(o>', { x: 9, y: 19 }),
+    ];
+    const bubbles = [
+      { x: .21, offset: .08, speed: 1.25, glyph: '.' },
+      { x: .23, offset: .38, speed: 1.5, glyph: 'o' },
+      { x: .64, offset: .67, speed: 1.05, glyph: '.' },
+      { x: .79, offset: .17, speed: 1.35, glyph: 'o' },
+      { x: .87, offset: .5, speed: 1.15, glyph: '.' },
+    ];
+    const food = [];
+    const cursor = { x: Math.floor(columns / 2), y: Math.floor(rows / 2), visible: false };
+
+    let waitingForInteraction = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let paused = waitingForInteraction;
+    let elapsed = 0;
+    let lastFeed = -Infinity;
+    let animationFrame;
+    let frameTime;
+    let previousMarkup;
+
+    function distance(x, y) {
+      return Math.hypot(x, y * verticalScale);
+    }
+
+    function nearestFood(swimmer) {
+      let target;
+      let bestDistance = sightDistance;
+      for (const pellet of food) {
+        const gap = distance(pellet.x - swimmer.x, pellet.y - swimmer.y);
+        if (gap < bestDistance) {
+          target = pellet;
+          bestDistance = gap;
+        }
+      }
+      return target;
+    }
+
+    function chooseRoamingTarget(swimmer) {
+      const direction = swimmer.facesRight ? 1 : -1;
+      return {
+        x: clamp(swimmer.x + direction * randomBetween(9, 24), left + 4, right - 4),
+        y: clamp(swimmer.y + randomBetween(-7, 7), waterTop + 2, waterBottom - 2),
+      };
+    }
+
+    function moveFish(swimmer, dt) {
+      const pellet = nearestFood(swimmer);
+      if (!pellet && distance(swimmer.target.x - swimmer.x, swimmer.target.y - swimmer.y) < 1.4) {
+        if (swimmer.x < left + 8 || swimmer.x > right - 8) {
+          swimmer.target = { x: randomBetween(.36, .66) * right, y: randomBetween(.16, .84) * waterBottom };
+        } else {
+          swimmer.target = chooseRoamingTarget(swimmer);
+        }
+      }
+
+      const target = pellet || swimmer.target;
+      const x = clamp(target.x, left + swimmer.radius, right - swimmer.radius);
+      const dx = x - swimmer.x;
+      const dy = target.y - swimmer.y;
+      const gap = distance(dx, dy);
+      const limit = swimmer.speed * (pellet ? 1.5 : 1);
+      const rate = limit / Math.max(gap, 2.5);
+      const turn = 1 - Math.exp(-3.5 * dt);
+      swimmer.vx += (dx * rate - swimmer.vx) * turn;
+      swimmer.vy += (dy * rate - swimmer.vy) * turn;
+      swimmer.x = clamp(swimmer.x + swimmer.vx * dt, left + swimmer.radius, right - swimmer.radius);
+      swimmer.y = clamp(swimmer.y + swimmer.vy * dt, waterTop, waterBottom);
+
+      const speed = distance(swimmer.vx, swimmer.vy);
+      swimmer.swimPhase = (swimmer.swimPhase + speed * dt * .85) % (2 * Math.PI);
+      const bob = Math.sin(swimmer.swimPhase) * .14 * Math.min(1, speed / swimmer.speed);
+      const trail = swimmer.headTrail;
+      trail.push({ time: elapsed, x: swimmer.x, y: clamp(swimmer.y + bob, waterTop, waterBottom) });
+      const tailTime = elapsed - swimmer.tailSection * sectionDelay;
+      while (trail.length > 2 && trail[1].time <= tailTime) trail.shift();
+
+      if (Math.abs(swimmer.vx) > 0.45) swimmer.facesRight = swimmer.vx > 0;
+
+      if (pellet && Math.abs(swimmer.x - pellet.x) <= swimmer.radius + 0.35 &&
+          Math.abs(swimmer.y - pellet.y) <= 0.65) {
+        food.splice(food.indexOf(pellet), 1);
+      }
+    }
+
+    function advance(dt) {
+      elapsed += dt;
+      advanceSurface(dt);
+      for (let index = food.length - 1; index >= 0; index -= 1) {
+        const pellet = food[index];
+        pellet.age += dt;
+        if (pellet.age >= foodLifetime) {
+          food.splice(index, 1);
+        } else {
+          pellet.y = Math.min(waterBottom, pellet.y + 1.15 * dt);
+        }
+      }
+      for (const swimmer of fish) moveFish(swimmer, dt);
+    }
+
+    const escapeGlyph = { '<': '&lt;', '>': '&gt;', '&': '&amp;' };
+
+    function markupFor(row) {
+      let markup = '';
+      let ink = '';
+      let sway = 0;
+      let lift = 0;
+      for (const cell of row) {
+        if (cell.ink !== ink || cell.sway !== sway || cell.lift !== lift) {
+          if (ink) markup += '</span>';
+          ink = cell.ink;
+          sway = cell.sway;
+          lift = cell.lift;
+          if (ink) {
+            const offset = sway || lift ? ` style="--sway:${sway};--lift:${lift}"` : '';
+            markup += `<span class="${ink}"${offset}>`;
+          }
+        }
+        markup += escapeGlyph[cell.glyph] || cell.glyph;
+      }
+      return ink ? `${markup}</span>` : markup;
+    }
+
+    function headPositionAt(trail, time) {
+      for (let index = 1; index < trail.length; index += 1) {
+        const next = trail[index];
+        if (time <= next.time) {
+          const last = trail[index - 1];
+          const progress = clamp((time - last.time) / (next.time - last.time), 0, 1);
+          return {
+            x: last.x + (next.x - last.x) * progress,
+            y: last.y + (next.y - last.y) * progress,
+          };
+        }
+      }
+      return trail.at(-1);
+    }
+
+    function drawFish(grid, swimmer) {
+      const sprite = swimmer.facesRight ? swimmer.rightSprite : swimmer.leftSprite;
+      const center = Math.round(swimmer.x);
+      const x = center - swimmer.radius;
+      const y = Math.round(swimmer.y);
+      for (let index = 0; index < sprite.length; index += 1) {
+        const fromHead = swimmer.facesRight ? sprite.length - 1 - index : index;
+        // Both head glyphs and both tail glyphs move as a unit.
+        const section = clamp(fromHead - 1, 0, swimmer.tailSection);
+        const position = headPositionAt(swimmer.headTrail, elapsed - section * sectionDelay);
+        place(grid, x + index, y, sprite[index], swimmer.ink,
+          subcell(position.x - center), subcell(position.y - y));
+      }
+    }
+
+    function draw() {
+      const grid = scenery.map(row => row.slice());
+      drawSurface(grid);
+      drawReef(grid);
+      for (const bubble of bubbles) {
+        const height = (bubble.offset * waterBottom + elapsed * bubble.speed) % waterBottom;
+        const y = waterBottom - Math.floor(height);
+        const x = Math.round(bubble.x * right);
+        if (grid[y][x].glyph === ' ') place(grid, x, y, bubble.glyph, 'bubble');
+      }
+
+      if (cursor.visible) place(grid, cursor.x, cursor.y, '+', 'cursor');
+      for (const swimmer of fish) drawFish(grid, swimmer);
+      for (const pellet of food) place(grid, pellet.x, Math.round(pellet.y), '*', 'food');
+
+      const markup = grid.map(markupFor).join('\n');
+      if (markup !== previousMarkup) {
+        frame.innerHTML = markup;
+        previousMarkup = markup;
+      }
+    }
+
+    function resizeTank() {
+      const bounds = tank.getBoundingClientRect();
+      const cell = cellSize.getBoundingClientRect();
+      const nextColumns = Math.max(9, Math.floor(bounds.width / cell.width));
+      const nextRows = Math.max(8, Math.floor(bounds.height / cell.height));
+      if (scenery && columns === nextColumns && rows === nextRows) return;
+
+      const scaleX = (nextColumns - 1) / right;
+      const scaleY = (nextRows - 1) / waterBottom;
+      columns = nextColumns;
+      rows = nextRows;
+      right = columns - 1;
+      waterBottom = rows - 1;
+      sightDistance = 28 * Math.max(1, columns / 54, rows / 26);
+
+      for (const swimmer of fish) {
+        swimmer.x = clamp(swimmer.x * scaleX, left + swimmer.radius, right - swimmer.radius);
+        swimmer.y *= scaleY;
+        swimmer.target.x *= scaleX;
+        swimmer.target.y *= scaleY;
+        for (const position of swimmer.headTrail) {
+          position.x = clamp(position.x * scaleX, left + swimmer.radius, right - swimmer.radius);
+          position.y *= scaleY;
+        }
+      }
+      for (const pellet of food) {
+        pellet.x = Math.round(pellet.x * scaleX);
+        pellet.y = Math.min(waterBottom, pellet.y * scaleY);
+      }
+      cursor.x = Math.round(cursor.x * scaleX);
+      cursor.y = Math.round(cursor.y * scaleY);
+      scenery = buildScenery();
+      draw();
+    }
+
+    function animate(time) {
+      if (frameTime === undefined) frameTime = time;
+      const delta = time - frameTime;
+      if (delta >= 32) {
+        advance(Math.min(delta / 1000, 0.065));
+        draw();
+        frameTime = time;
+      }
+      animationFrame = requestAnimationFrame(animate);
+    }
+
+    function syncAnimation() {
+      cancelAnimationFrame(animationFrame);
+      frameTime = undefined;
+      if (!paused && !document.hidden) animationFrame = requestAnimationFrame(animate);
+    }
+
+    function feed(x, y) {
+      if ((paused && !waitingForInteraction) || food.length >= maxFood) return;
+      const now = performance.now();
+      if (now - lastFeed < feedInterval) return;
+
+      const amount = Math.min(3, maxFood - food.length);
+      const offsets = x === left ? [0, 1, 2] : x === right ? [0, -1, -2] : [0, -1, 1];
+      for (let index = 0; index < amount; index += 1) {
+        food.push({ x: x + offsets[index], y: Math.min(waterBottom, y + index * 0.25), age: 0 });
+      }
+      lastFeed = now;
+      if (waitingForInteraction) {
+        waitingForInteraction = false;
+        paused = false;
+        syncAnimation();
+      }
+      draw();
+    }
+
+    tank.addEventListener('click', event => {
+      if (event.button !== 0) return;
+      const bounds = frame.getBoundingClientRect();
+      const x = clamp(Math.floor((event.clientX - bounds.left) * columns / bounds.width), left, right);
+      const y = clamp(Math.floor((event.clientY - bounds.top) * rows / bounds.height), waterTop, waterBottom);
+
+      cursor.x = x;
+      cursor.y = y;
+      cursor.visible = false;
+      feed(x, y);
+    });
+
+    const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+    tank.addEventListener('keydown', event => {
+      const direction = directions[event.key];
+      if (direction) {
+        event.preventDefault();
+        cursor.x = clamp(cursor.x + direction[0], left, right);
+        cursor.y = clamp(cursor.y + direction[1], waterTop, waterBottom);
+        cursor.visible = true;
+        draw();
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) {
+          cursor.visible = true;
+          feed(cursor.x, cursor.y);
+          draw();
+        }
+      }
+    });
+
+    tank.addEventListener('blur', () => {
+      cursor.visible = false;
+      draw();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.repeat || event.key.toLowerCase() !== 'p' || event.metaKey || event.ctrlKey || event.altKey) return;
+      waitingForInteraction = false;
+      paused = !paused;
+      syncAnimation();
+    });
+
+    document.addEventListener('visibilitychange', syncAnimation);
+    resizeTank();
+    new ResizeObserver(resizeTank).observe(tank);
+    syncAnimation();
+  </script>
+</body>
+</html>
