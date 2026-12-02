@@ -191,6 +191,17 @@
   overflow: hidden;
   color: var(--teal);
 }
+
+.collection-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem .75rem;
+}
+
+.collection-raised { color: var(--lime); font-weight: bold; }
+.collection-waiting { color: var(--amber); }
+
 .fish-preview {
   width: max-content;
   max-width: 100%;

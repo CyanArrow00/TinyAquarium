@@ -16,7 +16,7 @@ python3 server.py
 
 - 新游客有 6 个泡泡和 3 条鱼苗。左键点击水域消耗 1 个泡泡并投放一颗鱼食，右键敲玻璃。
 - 可以把鱼食投在不同位置，观察鱼苗如何抢食。达标后约 10 秒开始切换阶段。
-- 打开左上角的 `[=]` 菜单，在 `Draw` 完成三个阶段，保存后在 `Collection` 直接领养或定价发布。另一个浏览器或无痕窗口可以在 `Fish` 购买，随后从 `Pending` 把鱼苗放进鱼缸。
+- 打开左上角的 `[=]` 菜单，在 `Draw` 完成三个阶段，保存后在 `Collection` 直接领养或定价发布。另一个浏览器或无痕窗口可以在 `Fish` 购买，随后从 `Collection` 把标有 `[TO PLACE]` 的鱼苗放进鱼缸。
 - 如果要从新开局重试，可以打开新的无痕会话。也可使用 `python3 server.py --port 8765 --db /tmp/tiny-aquarium-playtest.sqlite3` 启动独立的试玩数据库。
 
 ## Cloudflare 在线版

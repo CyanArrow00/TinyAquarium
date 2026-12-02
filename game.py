@@ -208,7 +208,7 @@ def aquarium_record(db, guest):
         for row in db.execute('SELECT species, stage_mask FROM archives WHERE guest = ?', (guest,))
     }
     holdings = db.execute('''SELECT fish.*, collections.claimed, collections.matured FROM collections
-        JOIN fish ON fish.id = collections.fish WHERE collections.guest = ? ORDER BY fish.id''', (guest,))
+        JOIN fish ON fish.id = collections.fish WHERE collections.guest = ? ORDER BY collections.rowid''', (guest,))
     owned = []
     species = {code: starter_record(code) for code in STARTERS}
     for row in holdings:

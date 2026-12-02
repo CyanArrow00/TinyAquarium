@@ -307,8 +307,9 @@ export function createMenu({ act, place, onClose, initialView }) {
   const tutorial = content.querySelector('.tutorial-copy');
   const onlineGame = content.querySelector('.online-game');
   const status = panel.querySelector('.menu-status');
-  const views = { tutorial: 'Tutorial', market: 'Fish', editor: 'Draw', archive: 'Collection', pending: 'Pending' };
+  const views = { tutorial: 'Tutorial', market: 'Fish', editor: 'Draw', archive: 'Collection' };
   let view = initialView;
+  let collectionFilter = 'all';
   let snapshot;
   let viewKey;
   let detail;
@@ -388,10 +389,16 @@ export function createMenu({ act, place, onClose, initialView }) {
     }
   }
 
-  const editor = createEditor(async (name, art, facing) => {
-    await saveDesign(name, art, facing);
-    await act('tick');
+  async function showNewFish(code) {
+    collectionFilter = 'all';
     await show('archive');
+    content.querySelector(`[data-collection-code="${CSS.escape(code)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  const editor = createEditor(async (name, art, facing) => {
+    const { fish } = await saveDesign(name, art, facing);
+    await act('tick');
+    await showNewFish(fish.code);
     report('Saved to collection.');
   }, report);
 
@@ -446,23 +453,66 @@ export function createMenu({ act, place, onClose, initialView }) {
     parent.append(form);
   }
 
-  function renderArchive(pending) {
-    const codes = pending
-      ? snapshot.owned.filter(fish => !fish.author && !fish.claimed).map(fish => fish.code)
-      : snapshot.archive;
-    if (!codes.length) content.append(element('p', pending ? 'No fry waiting.' : 'Click a fish, then click [+] to collect it.'));
-    if (codes.length) content.append(element('p', 'Drag a fish to the tank, or select it and click the water.'));
-    for (const code of codes) {
+  function collectedStages(code) {
+    return snapshot.archiveStages?.[code] ?? (snapshot.archive.includes(code) ? [0, 1, 2] : []);
+  }
+
+  function adultsInTank() {
+    return new Set(snapshot.swimmers.filter(fish => fish.stage === 2).map(fish => fish.species));
+  }
+
+  function collectionEntries() {
+    const ownedCodes = new Set(snapshot.owned.map(fish => fish.code));
+    const adults = adultsInTank();
+    const starters = Object.keys(snapshot.species).filter(code => !ownedCodes.has(code)).map(code => ({
+      code, matured: adults.has(code) || collectedStages(code).includes(2),
+    }));
+    return [...starters, ...snapshot.owned];
+  }
+
+  function renderCollection() {
+    const filters = element('div', '', 'game-actions');
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', 'Filter collection');
+    for (const [mode, label] of [['all', 'By acquisition'], ['raised', 'Raised'], ['unraised', 'Unraised']]) {
+      const control = button(label, () => {
+        collectionFilter = mode;
+        draw();
+        content.querySelector(`[data-collection-filter="${mode}"]`)?.focus();
+      }, filters);
+      if (mode === 'all') control.title = 'All fish, oldest acquired first';
+      control.dataset.collectionFilter = mode;
+      control.setAttribute('aria-pressed', String(collectionFilter === mode));
+    }
+    content.append(filters);
+
+    const entries = collectionEntries()
+      .filter(fish => collectionFilter === 'all' || fish.matured === (collectionFilter === 'raised'))
+      .map(fish => {
+        const waiting = !fish.author && fish.claimed === false;
+        return { fish, waiting, available: waiting ? [0] : collectedStages(fish.code) };
+      });
+    if (!entries.length) content.append(element('p', collectionFilter === 'raised' ? 'No fish raised to adulthood yet.' : 'No unraised fish.'));
+    if (entries.some(entry => entry.available.length)) {
+      content.append(element('p', 'Drag a fish to the tank, or select it and click the water.'));
+    }
+    for (const { fish: owned, waiting, available } of entries) {
+      const { code } = owned;
       const species = snapshot.species[code];
-      const owned = snapshot.owned.find(fish => fish.code === code);
       const entry = element('article', '', 'fish-entry');
-      entry.append(element('strong', species.name));
-      const diagrams = element('div', '', 'fish-stages');
-      for (const stage of pending ? [0] : snapshot.archiveStages?.[code] ?? [0, 1, 2]) {
-        placeControl(diagrams, code, stage, stages[stage], species.stages[stage]);
+      entry.dataset.collectionCode = code;
+      const heading = element('div', '', 'collection-heading');
+      heading.append(element('strong', species.name));
+      if (owned.matured) heading.append(element('span', '[RAISED]', 'collection-raised'));
+      if (waiting) heading.append(element('span', '[TO PLACE]', 'collection-waiting'));
+      else if (!available.length) heading.append(element('small', 'In tank'));
+      entry.append(heading);
+      if (available.length) {
+        const diagrams = element('div', '', 'fish-stages');
+        for (const stage of available) placeControl(diagrams, code, stage, stages[stage], species.stages[stage]);
+        entry.append(diagrams);
       }
-      entry.append(diagrams);
-      if (owned?.author) {
+      if (owned.author) {
         const controls = element('div', '', 'game-actions');
         headDirectionButton(controls, species.facing ?? 'right', (facing, control) => {
           void run(async () => {
@@ -473,7 +523,7 @@ export function createMenu({ act, place, onClose, initialView }) {
         entry.append(controls);
         if (sharedMarket && !owned.published) publishForm(entry, code);
       }
-      if (owned?.published) {
+      if (owned.published) {
         const actions = element('div', '', 'game-actions');
         button(sharedMarket && owned.matured && !owned.author ? 'View and comment' : 'Fish details', () => {
           void run(() => openDetail(code));
@@ -513,7 +563,7 @@ export function createMenu({ act, place, onClose, initialView }) {
           void run(async () => {
             await buyFish(code);
             await act('tick');
-            await show('pending');
+            await showNewFish(code);
           }, purchase);
         }, entry);
         purchase.dataset.fishPrice = detail.price;
@@ -591,7 +641,7 @@ export function createMenu({ act, place, onClose, initialView }) {
 
   function dataKey() {
     const archive = snapshot.archive.map(code => [code, snapshot.species[code].facing, snapshot.archiveStages?.[code]]);
-    return JSON.stringify([archive, snapshot.owned]);
+    return JSON.stringify([archive, snapshot.owned, [...adultsInTank()]]);
   }
 
   function draw() {
@@ -608,7 +658,7 @@ export function createMenu({ act, place, onClose, initialView }) {
     if (view === 'tutorial') content.append(tutorial);
     else if (view === 'editor') content.append(editor);
     else if (view === 'market') renderMarket();
-    else renderArchive(view === 'pending');
+    else renderCollection();
     updateLabels();
   }
 
@@ -620,7 +670,7 @@ export function createMenu({ act, place, onClose, initialView }) {
         drawOpenMenu();
         return;
       }
-      if (viewKey === undefined || ((view === 'archive' || view === 'pending' || view === 'market') && viewKey !== dataKey())) draw();
+      if (viewKey === undefined || ((view === 'archive' || view === 'market') && viewKey !== dataKey())) draw();
       updateLabels();
     },
     report,
