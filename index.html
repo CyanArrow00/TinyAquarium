@@ -131,8 +131,21 @@
     .growth-wave, .growth-wave-fade { color: var(--amber); --glow: var(--amber); }
     .growth-wave-fade { opacity: .4; }
 
-    @media (max-width: 34rem) {
-      body::after { opacity: .65; }
+    @media (max-width: 34rem), (pointer: coarse) and (max-height: 34rem) {
+      .tank {
+        font-size: clamp(13px, 3.1vmin, 16px);
+        font-weight: 700;
+      }
+
+      #frame > [data-swimmer],
+      #frame > :is(.food, .coin-bubble, .tap-wave, .growth-wave, .growth-wave-fade) {
+        text-shadow:
+          0 0 .05em var(--glow),
+          0 0 .23em color-mix(in srgb, var(--glow) 82%, transparent),
+          0 0 .44em color-mix(in srgb, var(--glow) 32%, transparent);
+      }
+
+      body::after { opacity: .45; }
     }
 
     @media (prefers-contrast: more) {

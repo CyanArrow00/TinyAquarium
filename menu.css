@@ -209,6 +209,22 @@
 
 .archive-fish { padding: 0 .35rem; background: #171e20; }
 
+@media (max-width: 34rem), (pointer: coarse) and (max-height: 34rem) {
+  .game-menu, .archive-fish {
+    font-weight: 700;
+    text-shadow: 0 0 .05em currentColor, 0 0 .18em color-mix(in srgb, currentColor 42%, transparent);
+  }
+
+  .fish-entry + .fish-entry::before { white-space: nowrap; }
+  .fish-preview { font-weight: 700; }
+
+  .fish-preview > span {
+    text-shadow:
+      0 0 .06em currentColor,
+      0 0 .26em color-mix(in srgb, currentColor 68%, transparent);
+  }
+}
+
 @media (max-width: 375px) {
   .palette { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
