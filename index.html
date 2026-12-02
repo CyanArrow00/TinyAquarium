@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#242424">
-  <title>Tiny Aquarium</title>
+  <title>Tiny ASCII Aquarium</title>
   <link rel="stylesheet" href="./menu.css">
   <style>
     :root {
@@ -53,6 +53,20 @@
       outline: 1px solid var(--ice);
       outline-offset: -3px;
     }
+
+    .feed-notice {
+      position: absolute;
+      z-index: 1;
+      padding: .25em .45em;
+      background: #171e20;
+      color: var(--amber);
+      font: 700 14px/1.3 var(--crt-font);
+      text-shadow: 0 0 .15em color-mix(in srgb, var(--amber) 55%, transparent);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .feed-notice:empty { padding: 0; }
 
     body::after {
       --crt-grid-period: var(--crt-cell-size, 6.3px);
@@ -157,7 +171,7 @@
 <body>
   <div id="screen">
   <main>
-    <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。左键点击水域投喂，点击鱼可收藏，右键敲玻璃，方向键移动投喂点，空格投喂，P 键暂停或继续画面"><span id="frame" aria-hidden="true">
+    <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。点击水域投喂，点击鱼可收藏，右键或触屏双击敲玻璃，方向键移动投喂点，空格投喂，P 键暂停或继续画面"><span id="frame" aria-hidden="true">
    <span class="surface">--~---</span>       <span class="surface">---~--</span>       <span class="surface">----^-</span>       <span class="surface">--~---</span>
 
         <span class="silt">`-..</span>                     <span class="silt">.-`</span>
@@ -187,8 +201,8 @@
         <p class="tank-notice" data-crowd hidden>Tank is crowded.</p>
         <div class="menu-content">
           <div class="tutorial-copy">
-            <p>Left-click the water to spend a bubble and drop food.</p>
-            <p>Right-click to tap the glass.</p>
+            <p>Click or tap the water to spend a bubble and drop food.</p>
+            <p>Right-click or double-tap to knock on the glass.</p>
             <p>Fish release bubbles. You earn a bubble when it pops at the surface.</p>
             <p>Click any fish, then click [+] to add it to Collection.</p>
             <p>Draw a fish in Draw and save it to Collection.<span class="publish-help"> Then you can publish it to Fish.</span></p>
@@ -201,6 +215,7 @@
       <div class="ascii-rule" aria-hidden="true"><span></span></div>
     </div>
   </details>
+  <span class="feed-notice" id="feed-notice" role="status"></span>
   <button id="archive-fish" class="archive-fish" type="button" title="收藏这条鱼" aria-label="收藏这条鱼" hidden>[+]</button>
   </div>
 
@@ -232,11 +247,15 @@
     const roamingTurnCooldown = 2.5;
     const roamingPaceRate = .065;
     const growthWaveDuration = .9;
+    const doubleTapDelay = 300;
+    const doubleTapRadius = 28;
 
     const tank = document.querySelector('#tank');
     const frame = document.querySelector('#frame');
     const cellSize = document.querySelector('.cell-size');
     const archiveButton = document.querySelector('#archive-fish');
+    const feedNotice = document.querySelector('#feed-notice');
+    let feedNoticeTimeout;
 
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const randomBetween = (min, max) => min + Math.random() * (max - min);
@@ -425,6 +444,7 @@
     let gridBounds;
     let selectedFish;
     let tankPress;
+    let pendingTouchTap;
     let snapshot;
     let syncTime;
     let lastRequest = Promise.resolve();
@@ -854,14 +874,33 @@
       }
     }
 
-    function feed(x, y) {
+    function showFeedNotice({ clientX, clientY }) {
+      feedNotice.textContent = '泡泡不足';
+      const { width, height } = feedNotice.getBoundingClientRect();
+      const margin = 8;
+      const above = clientY - height - 12;
+      const top = above >= margin ? above : clientY + 12;
+      feedNotice.style.left = `${clamp(clientX - width / 2, margin, innerWidth - width - margin)}px`;
+      feedNotice.style.top = `${clamp(top, margin, innerHeight - height - margin)}px`;
+      clearTimeout(feedNoticeTimeout);
+      feedNoticeTimeout = setTimeout(() => { feedNotice.textContent = ''; }, 1200);
+    }
+
+    function feed(x, y, point) {
       resumeOnInteraction();
       if (paused || !snapshot) return;
+      const position = point ?? {
+        clientX: gridBounds.x + (x + .5) * gridBounds.width,
+        clientY: gridBounds.y + (y + .5) * gridBounds.height,
+      };
       if (snapshot.coins < snapshot.feedCost) {
-        menu.report('Not enough bubbles.');
+        showFeedNotice(position);
         return;
       }
-      void gameAction('feed', { x: x / right, y: y / waterBottom }).catch(error => { menu.report(error); });
+      void gameAction('feed', { x: x / right, y: y / waterBottom }).catch(error => {
+        if (error.status === 409) showFeedNotice(position);
+        else menu.report(error);
+      });
     }
 
     function aquariumPoint(event) {
@@ -884,7 +923,7 @@
       archiveButton.style.top = `${Math.max(0, y)}px`;
     }
 
-    function interact(x, y, swimmer) {
+    function interact(x, y, swimmer, point) {
       if (swimmer) {
         if (!snapshot) return;
         selectedFish = swimmer;
@@ -893,7 +932,7 @@
         return;
       }
       clearSelection();
-      feed(x, y);
+      feed(x, y, point);
     }
 
     function activateTank(event, swimmerId) {
@@ -907,10 +946,40 @@
         clearSelection();
         return;
       }
-      interact(x, y, swimmer);
+      interact(x, y, swimmer, event);
+    }
+
+    function takeTouchTap() {
+      const tap = pendingTouchTap;
+      pendingTouchTap = undefined;
+      clearTimeout(tap?.timer);
+      return tap;
+    }
+
+    function queueTouchTap(point, swimmerId) {
+      const time = performance.now();
+      const previous = takeTouchTap();
+      if (previous) {
+        if (time - previous.time <= doubleTapDelay
+            && Math.hypot(point.clientX - previous.point.clientX, point.clientY - previous.point.clientY) <= doubleTapRadius) {
+          knockGlass(point);
+          return;
+        }
+        activateTank(previous.point, previous.swimmerId);
+      }
+      const timer = setTimeout(() => {
+        const tap = takeTouchTap();
+        if (tap) activateTank(tap.point, tap.swimmerId);
+      }, doubleTapDelay);
+      pendingTouchTap = { point, swimmerId, time, timer };
     }
 
     tank.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' && !event.isPrimary) {
+        tankPress = undefined;
+        takeTouchTap();
+        return;
+      }
       if (event.button !== 0 || event.ctrlKey || !event.isPrimary) return;
       const swimmerId = event.target.dataset.swimmer;
       tankPress = { pointerId: event.pointerId, swimmerId, x: event.clientX, y: event.clientY };
@@ -923,7 +992,8 @@
       const press = tankPress;
       tankPress = undefined;
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 8) {
-        activateTank(event, press.swimmerId);
+        if (event.pointerType === 'touch') queueTouchTap(event, press.swimmerId);
+        else activateTank(event, press.swimmerId);
       }
     });
 
@@ -932,16 +1002,15 @@
     });
 
     tank.addEventListener('click', event => {
-      if (event.isTrusted && event.detail > 0) return;
+      if (event.isTrusted && (event.detail > 0 || event.pointerType === 'touch')) return;
       activateTank(event, event.target.dataset.swimmer);
     });
 
-    tank.addEventListener('contextmenu', event => {
-      event.preventDefault();
+    function knockGlass(point) {
       resumeOnInteraction();
       if (paused) return;
       clearSelection();
-      const { x, y } = aquariumPoint(event);
+      const { x, y } = aquariumPoint(point);
       taps.push({ x, y, started: elapsed });
       for (const swimmer of fish) {
         const dx = swimmer.x - x;
@@ -952,6 +1021,13 @@
                          until: elapsed + .9 };
       }
       draw();
+    }
+
+    tank.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      tankPress = undefined;
+      takeTouchTap();
+      knockGlass(event);
     });
 
     tank.addEventListener('dragover', event => menu?.allowDrop(event));
@@ -1004,6 +1080,7 @@
     });
 
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) takeTouchTap();
       syncAnimation();
       if (snapshot && !document.hidden) void poll();
     });
