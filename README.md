@@ -1,14 +1,16 @@
 # Tiny Aquarium
 
-运行联机服务，再用浏览器打开 `http://127.0.0.1:8000`。
+直接打开[在线试玩](https://tiny-aquarium.tiny-aquarium.workers.dev/)即可玩，并使用公共鱼市。GitHub Pages 等静态托管页面也可直接玩，鱼缸、画板和收藏存在当前浏览器，鱼库提供八种官方作品。
+
+在电脑上双击 `index.html` 会看到鱼缸预览，打开左上角菜单即可从预览进入在线试玩。
+
+如需运行本地 Python 服务，在项目目录执行以下命令，再打开 `http://127.0.0.1:8000/`。Windows 可以使用 `py -3 server.py`。
 
 ```sh
 python3 server.py
 ```
 
 服务端将公共鱼库和游客存档保存在 `aquarium.sqlite3`。多个浏览器访问同一服务时共享鱼库，各自使用独立的游客会话。网页和 API 使用同一个地址，部署时由支持 Python 的环境运行服务。
-
-直接打开 `index.html` 可预览鱼缸和菜单。从服务地址打开可投喂、画鱼和保存进度。
 
 ## 试玩
 

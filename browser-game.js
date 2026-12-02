@@ -1,6 +1,8 @@
 import { MarketError, facingValue, fishCode, fishDesign, newFishCode, priceValue } from './fish-design.mjs';
 
 const growthTotals = [2, 8];
+const stages = [0, 1, 2];
+const allArchiveStages = (1 << stages.length) - 1;
 const growthDelay = 10;
 const bubbleRise = 5;
 const bubbleInterval = 8;
@@ -16,7 +18,7 @@ function newSave() {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
   const state = {
     token, coins: 6, clock: 0, pages: {}, lastLive: 0, nextRoll: bubbleInterval, nextId: 1,
-    swimmers: [], pellets: [], bubbles: [], archive: [], owned: [], species: {},
+    swimmers: [], pellets: [], bubbles: [], archive: [], archiveStageMasks: {}, owned: [], species: {},
   };
   for (const [code, name, color, shapes, x, y] of starters) {
     state.species[code] = { code, name, facing: 'right', stages: shapes.map(shape => [Array.from(shape, glyph => [glyph, color])]) };
@@ -54,6 +56,7 @@ async function withSave(change) {
     read.onsuccess = () => {
       try {
         const state = read.result || newSave();
+        state.archiveStageMasks ??= {};
         result = change(state);
         store.put(state, 'aquarium');
       } catch (error) {
@@ -141,8 +144,9 @@ function eat(state, body) {
 function place(state, body) {
   const { code, stage } = body;
   const { x, y } = coordinates(body);
-  if (!Number.isInteger(stage) || stage < 0 || stage > 2) throw new MarketError(400, 'Choose a growth stage.');
-  if (!state.archive.includes(code)) {
+  if (typeof code !== 'string' || !stages.includes(stage)) throw new MarketError(400, 'Choose a growth stage.');
+  const savedStages = state.archiveStageMasks[code] ?? allArchiveStages;
+  if (!state.archive.includes(code) || !(savedStages & (1 << stage))) {
     const fish = state.owned.find(item => item.code === code);
     if (!fish || fish.claimed || stage !== 0) throw new MarketError(409, 'This fish cannot be placed in the tank yet.');
     fish.claimed = true;
@@ -151,10 +155,15 @@ function place(state, body) {
 }
 
 function archive(state, body) {
-  const index = state.swimmers.findIndex(item => item.id === body.swimmer && item.stage === 2);
-  if (index < 0) throw new MarketError(409, 'Only adult fish in the tank can be collected.');
+  const index = state.swimmers.findIndex(item => item.id === body.swimmer);
+  if (index < 0) throw new MarketError(409, 'Choose a fish in the tank to collect.');
   const [swimmer] = state.swimmers.splice(index, 1);
-  if (!state.archive.includes(swimmer.species)) state.archive.push(swimmer.species);
+  const code = swimmer.species;
+  const alreadyArchived = state.archive.includes(code);
+  const previous = alreadyArchived ? state.archiveStageMasks[code] ?? allArchiveStages : 0;
+  const available = swimmer.stage === 2 ? allArchiveStages : 1 << swimmer.stage;
+  if (!alreadyArchived) state.archive.push(code);
+  state.archiveStageMasks[code] = previous | available;
 }
 
 const actions = { tick() {}, feed, eat, place, archive };
@@ -165,8 +174,12 @@ export function aquarium(action, body) {
     if (!handler) throw new MarketError(404, 'Action not found.');
     advanceClock(state, body.page);
     handler(state, body);
-    const { coins, clock, swimmers, pellets, bubbles, archive, owned, species } = state;
-    return { coins, clock, feedCost, bubbleRise, swimmers, pellets, bubbles, archive, owned, species };
+    const { coins, clock, swimmers, pellets, bubbles, archive, archiveStageMasks, owned, species } = state;
+    const archiveStages = Object.fromEntries(archive.map(code => {
+      const mask = archiveStageMasks[code] ?? allArchiveStages;
+      return [code, stages.filter(stage => mask & (1 << stage))];
+    }));
+    return { coins, clock, feedCost, bubbleRise, swimmers, pellets, bubbles, archive, archiveStages, owned, species };
   });
 }
 

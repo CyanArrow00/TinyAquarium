@@ -9,6 +9,7 @@ STARTING_COINS = 6
 FEED_COST = 1
 MAX_BOARD_SIZE = 16
 GROWTH_TOTALS = (2, 8)
+ALL_ARCHIVE_STAGES = 0b111
 GROWTH_DELAY = 10
 BUBBLE_INTERVAL = 8
 BUBBLE_RISE = 5
@@ -65,6 +66,7 @@ CREATE INDEX IF NOT EXISTS bubbles_by_guest ON aquarium_bubbles(guest);
 CREATE TABLE IF NOT EXISTS archives (
     guest TEXT NOT NULL REFERENCES guests(token),
     species TEXT NOT NULL,
+    stage_mask INTEGER NOT NULL DEFAULT 7 CHECK (stage_mask BETWEEN 1 AND 7),
     PRIMARY KEY (guest, species)
 );
 CREATE TABLE IF NOT EXISTS fish_comments (
@@ -101,6 +103,8 @@ def migrate(db):
                 db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {definition}')
     db.executescript(SCHEMA)
     db.execute('BEGIN IMMEDIATE')
+    if not any(row['name'] == 'stage_mask' for row in db.execute('PRAGMA table_info(archives)')):
+        db.execute('ALTER TABLE archives ADD COLUMN stage_mask INTEGER NOT NULL DEFAULT 7 CHECK (stage_mask BETWEEN 1 AND 7)')
     if any(row['name'] == 'inventory' for row in db.execute('PRAGMA table_info(aquariums)')):
         db.execute('ALTER TABLE aquariums RENAME TO previous_aquariums')
         db.execute(AQUARIUM_SCHEMA)
@@ -199,7 +203,10 @@ def aquarium_record(db, guest):
         'SELECT id, x, y, started FROM pellets WHERE guest = ? ORDER BY id', (guest,))]
     bubbles = [dict(row) for row in db.execute(
         'SELECT id, swimmer, started FROM aquarium_bubbles WHERE guest = ? ORDER BY id', (guest,))]
-    archive = [row['species'] for row in db.execute('SELECT species FROM archives WHERE guest = ?', (guest,))]
+    archive_stages = {
+        row['species']: [stage for stage in range(3) if row['stage_mask'] & (1 << stage)]
+        for row in db.execute('SELECT species, stage_mask FROM archives WHERE guest = ?', (guest,))
+    }
     holdings = db.execute('''SELECT fish.*, collections.claimed, collections.matured FROM collections
         JOIN fish ON fish.id = collections.fish WHERE collections.guest = ? ORDER BY fish.id''', (guest,))
     owned = []
@@ -211,7 +218,8 @@ def aquarium_record(db, guest):
                       'claimed': bool(row['claimed']), 'matured': bool(row['matured'])})
     return {'coins': coins, 'clock': aquarium['clock'], 'feedCost': FEED_COST,
             'bubbleRise': BUBBLE_RISE, 'swimmers': swimmers, 'pellets': pellets,
-            'bubbles': bubbles, 'archive': archive, 'owned': owned, 'species': species}
+            'bubbles': bubbles, 'archive': list(archive_stages), 'archiveStages': archive_stages,
+            'owned': owned, 'species': species}
 
 
 def advance_growth(db, guest, clock):
@@ -307,7 +315,8 @@ def place_fish(db, guest, body):
     if not isinstance(species, str) or type(stage) is not int or not 0 <= stage <= 2:
         raise APIError(400, 'Choose a growth stage.')
     x, y = coordinates(body)
-    archived = db.execute('SELECT 1 FROM archives WHERE guest = ? AND species = ?', (guest, species)).fetchone()
+    archived = db.execute('''SELECT 1 FROM archives WHERE guest = ? AND species = ? AND (stage_mask & ?) != 0''',
+                          (guest, species, 1 << stage)).fetchone()
     if not archived:
         claimed = db.execute('''UPDATE collections SET claimed = 1 WHERE guest = ? AND claimed = 0
             AND fish = (SELECT id FROM fish WHERE code = ?)''', (guest, species)) if stage == 0 else None
@@ -317,11 +326,14 @@ def place_fish(db, guest, body):
 
 
 def archive_fish(db, guest, body):
-    swimmer = db.execute('SELECT * FROM swimmers WHERE guest = ? AND id = ?',
+    swimmer = db.execute('SELECT id, species, stage FROM swimmers WHERE guest = ? AND id = ?',
                           (guest, record_id(body.get('swimmer')))).fetchone()
-    if not swimmer or swimmer['stage'] != 2:
-        raise APIError(409, 'Only adult fish in the tank can be collected.')
-    db.execute('INSERT OR IGNORE INTO archives VALUES (?, ?)', (guest, swimmer['species']))
+    if not swimmer:
+        raise APIError(409, 'Choose a fish in the tank to collect.')
+    available = ALL_ARCHIVE_STAGES if swimmer['stage'] == 2 else 1 << swimmer['stage']
+    db.execute('''INSERT INTO archives (guest, species, stage_mask) VALUES (?, ?, ?)
+        ON CONFLICT(guest, species) DO UPDATE SET stage_mask = archives.stage_mask | excluded.stage_mask''',
+        (guest, swimmer['species'], available))
     db.execute('DELETE FROM swimmers WHERE id = ?', (swimmer['id'],))
 
 

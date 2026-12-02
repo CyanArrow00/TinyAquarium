@@ -129,7 +129,7 @@ def save_fish(db, guest, name, sprite, color, stages=None, facing='right'):
         if result.rowcount:
             break
     db.execute('INSERT INTO collections (guest, fish) VALUES (?, ?)', (guest, result.lastrowid))
-    db.execute('INSERT OR IGNORE INTO archives VALUES (?, ?)', (guest, code))
+    db.execute('INSERT OR IGNORE INTO archives (guest, species) VALUES (?, ?)', (guest, code))
     return fish_record(lookup_fish(db, code, guest))
 
 
@@ -155,7 +155,10 @@ class AquariumHandler(BaseHTTPRequestHandler):
         location = urlsplit(self.path)
         if location.path in STATIC:
             filename, content_type = STATIC[location.path]
-            self.respond(200, (ROOT / filename).read_bytes(), content_type)
+            body = (ROOT / filename).read_bytes()
+            if filename == 'index.html':
+                body = body.replace(b'data-market="static"', b'data-market="python"', 1)
+            self.respond(200, body, content_type)
         else:
             self.handle_api(location)
 

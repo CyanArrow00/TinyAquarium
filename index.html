@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-market="static">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,7 @@
     }
 
     body { margin: 0; overflow: hidden; }
+    [data-market="static"] .publish-help { display: none; }
 
     #screen {
       position: fixed;
@@ -156,7 +157,7 @@
 <body>
   <div id="screen">
   <main>
-    <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。左键点击水域投喂，右键敲玻璃，方向键移动投喂点，空格投喂，P 键暂停或继续画面"><span id="frame" aria-hidden="true">
+    <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。左键点击水域投喂，点击鱼可收藏，右键敲玻璃，方向键移动投喂点，空格投喂，P 键暂停或继续画面"><span id="frame" aria-hidden="true">
    <span class="surface">--~---</span>       <span class="surface">---~--</span>       <span class="surface">----^-</span>       <span class="surface">--~---</span>
 
         <span class="silt">`-..</span>                     <span class="silt">.-`</span>
@@ -189,17 +190,18 @@
             <p>Left-click the water to spend a bubble and drop food.</p>
             <p>Right-click to tap the glass.</p>
             <p>Fish release bubbles. You earn a bubble when it pops at the surface.</p>
-            <p>Draw a fish in Draw, save it to Collection, then publish it to Fish.</p>
+            <p>Click any fish, then click [+] to add it to Collection.</p>
+            <p>Draw a fish in Draw and save it to Collection.<span class="publish-help"> Then you can publish it to Fish.</span></p>
           </div>
           <p>Aquarium preview.</p>
-          <a href="http://127.0.0.1:8000/">[ Open local game ]</a>
+          <a class="online-game" href="https://tiny-aquarium.tiny-aquarium.workers.dev/">[ Open online game ]</a>
         </div>
         <p class="menu-status" role="status"></p>
       </div>
       <div class="ascii-rule" aria-hidden="true"><span></span></div>
     </div>
   </details>
-  <button id="archive-fish" class="archive-fish" type="button" title="收藏成鱼" aria-label="收藏成鱼" hidden>[+]</button>
+  <button id="archive-fish" class="archive-fish" type="button" title="收藏这条鱼" aria-label="收藏这条鱼" hidden>[+]</button>
   </div>
 
   <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
@@ -564,7 +566,12 @@
     }
 
     function moveFish(swimmer, dt) {
-      const fleeing = swimmer.flee?.until > elapsed;
+      if (swimmer.flee && swimmer.flee.until <= elapsed) {
+        swimmer.flee = undefined;
+        swimmer.target = chooseRoamingTarget(swimmer);
+        swimmer.nextRoamingTurn = elapsed + roamingTurnCooldown;
+      }
+      const fleeing = Boolean(swimmer.flee);
       const pellet = fleeing ? null : nearestFood(swimmer);
       if (!fleeing && !pellet) updateRoamingTarget(swimmer, dt);
 
@@ -878,14 +885,15 @@
     }
 
     function interact(x, y, swimmer) {
-      if (swimmer?.stage === 2) {
+      if (swimmer) {
+        if (!snapshot) return;
         selectedFish = swimmer;
         archiveButton.hidden = false;
         positionArchiveButton();
         return;
       }
       clearSelection();
-      if (!swimmer) feed(x, y);
+      feed(x, y);
     }
 
     function activateTank(event, swimmerId) {
@@ -1000,7 +1008,7 @@
       if (snapshot && !document.hidden) void poll();
     });
     window.addEventListener('pagehide', () => {
-      if (snapshot && document.documentElement.dataset.market !== 'online') {
+      if (snapshot && document.documentElement.dataset.market === 'python') {
         navigator.sendBeacon('./api/game/tick', new Blob([JSON.stringify({ page })], { type: 'application/json' }));
       }
     });
@@ -1062,7 +1070,7 @@
         receiveState(first);
         setInterval(poll, 1000);
       } catch {
-        document.querySelector('.menu-status').textContent = 'Local game connection unavailable.';
+        document.querySelector('.menu-status').textContent = 'Could not start the game on this page.';
       }
     }
 

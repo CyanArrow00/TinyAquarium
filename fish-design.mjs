@@ -76,3 +76,10 @@ export function fishDesign({ name, stages, facing = 'left' }) {
   }
   return { name: textValue(name, 28, 'fish name'), stages: stages.map(stageArt), facing: facingValue(facing) };
 }
+
+export function starterFishDesign({ code, name, price, color, accents, stages }) {
+  const palette = new Map(accents.flatMap(([glyphs, paint]) => [...glyphs].map(glyph => [glyph, paint])));
+  const grids = stages.map(stage => stage.map(row => [...row].map(glyph =>
+    glyph === ' ' ? null : [glyph, palette.get(glyph) ?? color])));
+  return { code: fishCode(code), price: priceValue(price), ...fishDesign({ name, stages: grids }) };
+}

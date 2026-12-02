@@ -1,4 +1,4 @@
-import { browserGame, buyFish, findFish, leaveComment, listFish, publishDesign, saveDesign, setFishFacing } from './market.js';
+import { browserGame, sharedMarket, buyFish, findFish, leaveComment, listFish, publishDesign, saveDesign, setFishFacing } from './market.js';
 
 const stages = ['Fry', 'Juvenile', 'Adult'];
 const sizes = [5, 7, 9];
@@ -305,6 +305,7 @@ export function createMenu({ act, place, onClose, initialView }) {
   const nav = panel.querySelector('nav');
   const content = panel.querySelector('.menu-content');
   const tutorial = content.querySelector('.tutorial-copy');
+  const onlineGame = content.querySelector('.online-game');
   const status = panel.querySelector('.menu-status');
   const views = { tutorial: 'Tutorial', market: 'Fish', editor: 'Draw', archive: 'Collection', pending: 'Pending' };
   let view = initialView;
@@ -449,7 +450,7 @@ export function createMenu({ act, place, onClose, initialView }) {
     const codes = pending
       ? snapshot.owned.filter(fish => !fish.author && !fish.claimed).map(fish => fish.code)
       : snapshot.archive;
-    if (!codes.length) content.append(element('p', pending ? 'No fry waiting.' : 'Collect an adult to place any of its stages from here.'));
+    if (!codes.length) content.append(element('p', pending ? 'No fry waiting.' : 'Click a fish, then click [+] to collect it.'));
     if (codes.length) content.append(element('p', 'Drag a fish to the tank, or select it and click the water.'));
     for (const code of codes) {
       const species = snapshot.species[code];
@@ -457,7 +458,7 @@ export function createMenu({ act, place, onClose, initialView }) {
       const entry = element('article', '', 'fish-entry');
       entry.append(element('strong', species.name));
       const diagrams = element('div', '', 'fish-stages');
-      for (const stage of pending ? [0] : [0, 1, 2]) {
+      for (const stage of pending ? [0] : snapshot.archiveStages?.[code] ?? [0, 1, 2]) {
         placeControl(diagrams, code, stage, stages[stage], species.stages[stage]);
       }
       entry.append(diagrams);
@@ -470,11 +471,11 @@ export function createMenu({ act, place, onClose, initialView }) {
           }, control);
         });
         entry.append(controls);
-        if (!owned.published) publishForm(entry, code);
+        if (sharedMarket && !owned.published) publishForm(entry, code);
       }
       if (owned?.published) {
         const actions = element('div', '', 'game-actions');
-        button(owned.matured && !owned.author ? 'View and comment' : 'Fish details', () => {
+        button(sharedMarket && owned.matured && !owned.author ? 'View and comment' : 'Fish details', () => {
           void run(() => openDetail(code));
         }, actions);
         entry.append(element('small', code), actions);
@@ -516,7 +517,7 @@ export function createMenu({ act, place, onClose, initialView }) {
           }, purchase);
         }, entry);
         purchase.dataset.fishPrice = detail.price;
-      } else if (owned.matured && !owned.author) {
+      } else if (sharedMarket && owned.matured && !owned.author) {
         const form = element('form', '', 'game-form');
         const comment = input('Comment');
         comment.required = true;
@@ -537,9 +538,13 @@ export function createMenu({ act, place, onClose, initialView }) {
       content.append(entry);
       return;
     }
+    if (!sharedMarket) content.append(onlineGame);
     if (browserGame) {
       const sorts = element('div', '', 'game-actions');
-      for (const [mode, name] of [['recent', 'Recent'], ['random', 'Random'], ['popular', 'Popular']]) {
+      const options = sharedMarket
+        ? [['recent', 'Recent'], ['random', 'Random'], ['popular', 'Popular']]
+        : [['recent', 'Catalog'], ['random', 'Random']];
+      for (const [mode, name] of options) {
         const sort = button(name, () => {
           marketSort = mode;
           marketLoaded = false;
@@ -585,7 +590,7 @@ export function createMenu({ act, place, onClose, initialView }) {
   }
 
   function dataKey() {
-    const archive = snapshot.archive.map(code => [code, snapshot.species[code].facing]);
+    const archive = snapshot.archive.map(code => [code, snapshot.species[code].facing, snapshot.archiveStages?.[code]]);
     return JSON.stringify([archive, snapshot.owned]);
   }
 
