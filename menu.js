@@ -1,5 +1,6 @@
 import { browserGame, sharedMarket, buyFish, findFish, leaveComment, listFish, publishDesign, saveDesign, setFishFacing } from './market.js';
 
+const { t, errorText, fishName } = window.aquariumText;
 const stages = ['Fry', 'Juvenile', 'Adult'];
 const sizes = [5, 7, 9];
 const maxBoardSize = 16;
@@ -35,13 +36,12 @@ function input(label, type = 'text') {
 function showHeadDirection(control, facing) {
   control.dataset.facing = facing;
   control.textContent = facing === 'left' ? '<' : '>';
-  const label = `Head faces ${facing}. Click to switch.`;
+  const label = t(facing === 'left' ? 'Head faces left. Click to switch.' : 'Head faces right. Click to switch.');
   control.title = label;
   control.setAttribute('aria-label', label);
 }
 
 function headDirectionButton(parent, facing, change) {
-  parent.append(document.createTextNode('Head'));
   const control = button('', () => {
     change(control.dataset.facing === 'left' ? 'right' : 'left', control);
   }, parent);
@@ -76,22 +76,20 @@ function createEditor(submit, report) {
   board.append(grid);
   const addColumn = button('+', () => expandBoard('column'), board);
   addColumn.className = 'add-column';
-  addColumn.setAttribute('aria-label', 'Add column');
   const addRow = button('+', () => expandBoard('row'), board);
   addRow.className = 'add-row';
-  addRow.setAttribute('aria-label', 'Add row');
   const form = element('form', '', 'game-form');
-  const name = input('Fish name');
-  name.placeholder = 'Fish name';
+  form.noValidate = true;
+  const name = input('');
   name.maxLength = 28;
   name.required = true;
-  const save = element('button', 'Save to collection');
+  const save = element('button');
   save.type = 'submit';
   form.append(name, save);
-  editor.append(tabs, tools, colors,
-    element('p', 'Click a cell and type. Arrow keys move between cells. Right-click to erase.'), board, form);
+  const help = element('p');
+  editor.append(tabs, tools, colors, help, board, form);
 
-  const hex = input('Hex color');
+  const hex = input('');
   hex.value = palette[11];
   hex.maxLength = 7;
   let drawings = emptyDrawings();
@@ -111,7 +109,9 @@ function createEditor(submit, report) {
     }
   }
 
-  tools.append(document.createTextNode('Color'), hex);
+  const colorLabel = document.createTextNode('');
+  const headLabel = document.createTextNode('');
+  tools.append(colorLabel, hex, headLabel);
   const head = headDirectionButton(tools, facing, next => {
     facing = next;
     showHeadDirection(head, facing);
@@ -125,7 +125,7 @@ function createEditor(submit, report) {
   hex.addEventListener('input', markColors);
   markColors();
 
-  const tabButtons = stages.map((label, index) => button(label, () => {
+  const tabButtons = stages.map((_, index) => button('', () => {
     stage = index;
     drawGrid();
   }, tabs));
@@ -202,7 +202,7 @@ function createEditor(submit, report) {
     addRow.disabled = drawing.length >= maxBoardSize;
     tabButtons.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === stage)));
     drawing.forEach((row, y) => row.forEach((value, x) => {
-      const tile = input(`Row ${y + 1} / column ${x + 1}`);
+      const tile = input(t('Row {row} / column {column}', { row: y + 1, column: x + 1 }));
       tile.className = 'paint-cell';
       tile.placeholder = '.';
       tile.autocomplete = 'off';
@@ -279,6 +279,11 @@ function createEditor(submit, report) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (!name.value.trim()) {
+      report('Use 1 to 28 printable characters for the fish name.');
+      name.focus();
+      return;
+    }
     save.disabled = true;
     try {
       await submit(name.value, drawings, facing);
@@ -294,8 +299,24 @@ function createEditor(submit, report) {
       save.disabled = false;
     }
   });
-  drawGrid();
-  return editor;
+
+  function refreshLanguage() {
+    addColumn.setAttribute('aria-label', t('Add column'));
+    addRow.setAttribute('aria-label', t('Add row'));
+    name.placeholder = t('Fish name');
+    name.setAttribute('aria-label', name.placeholder);
+    save.textContent = t('Save to collection');
+    help.textContent = t('Click a cell and type. Arrow keys move between cells. Right-click to erase.');
+    hex.setAttribute('aria-label', t('Hex color'));
+    colorLabel.textContent = t('Color');
+    headLabel.textContent = t('Head');
+    showHeadDirection(head, facing);
+    tabButtons.forEach((tab, index) => { tab.textContent = t(stages[index]); });
+    drawGrid();
+  }
+
+  refreshLanguage();
+  return { node: editor, refreshLanguage };
 }
 
 export function createMenu({ act, place, onClose, initialView }) {
@@ -321,13 +342,14 @@ export function createMenu({ act, place, onClose, initialView }) {
   let drag;
   let readyToPlace;
   let updateSequence = 0;
+  let lastReport = [''];
 
   const navButtons = Object.fromEntries(Object.entries(views).map(([id, label]) => [
-    id, button(label, () => { void show(id); }, nav),
+    id, button(t(label), () => { void show(id); }, nav),
   ]));
-  function report(message) {
-    const text = typeof message === 'string' ? message : message?.message;
-    status.textContent = /^[ -~]*$/.test(text || '') ? text || '' : 'Request failed.';
+  function report(message, values) {
+    lastReport = [message, values];
+    status.textContent = typeof message === 'string' ? t(message, values) : errorText(message);
   }
 
   function open(value) {
@@ -402,11 +424,20 @@ export function createMenu({ act, place, onClose, initialView }) {
     report('Saved to collection.');
   }, report);
 
+  document.addEventListener('aquarium-language-change', () => {
+    const focused = document.activeElement;
+    for (const [id, label] of Object.entries(views)) navButtons[id].textContent = t(label);
+    editor.refreshLanguage();
+    report(...lastReport);
+    draw();
+    if (focused?.matches('[data-language]')) focused.focus({ preventScroll: true });
+  });
+
   function updateLabels() {
     if (!snapshot || !shell.open) return;
     const label = panel.querySelector('[data-balance]');
     label.hidden = false;
-    label.textContent = `Bubbles: ${snapshot.coins} o / LMB feed: ${snapshot.feedCost} o`;
+    label.textContent = t('Bubbles: {balance} o / Feed: {cost} o', { balance: snapshot.coins, cost: snapshot.feedCost });
     const purchase = content.querySelector('[data-fish-price]');
     if (purchase) purchase.disabled = busy || snapshot.coins < Number(purchase.dataset.fishPrice);
     panel.querySelector('[data-crowd]').hidden = snapshot.swimmers.length <= 18;
@@ -422,32 +453,40 @@ export function createMenu({ act, place, onClose, initialView }) {
     control.addEventListener('dragend', () => { drag = undefined; });
   }
 
-  function placeControl(parent, code, stage, label, art) {
+  function placeControl(parent, code, stage, art) {
     const control = button('', () => {
       readyToPlace = { code, stage };
       open(false);
       document.querySelector('#tank').focus();
     }, parent);
-    control.setAttribute('aria-label', `Place ${snapshot.species[code].name} (${stages[stage]})`);
+    const label = t(stages[stage]);
+    control.setAttribute('aria-label', t('Place {name} ({stage})', { name: fishName(snapshot.species[code]), stage: label }));
     control.append(preview(art), element('span', label, 'stage-label'));
     bindPlacement(control, code, stage);
   }
 
   function publishForm(parent, code) {
     const form = element('form', '', 'game-form');
-    const price = input('Price in bubbles', 'number');
+    form.noValidate = true;
+    const price = input(t('Price in bubbles'), 'number');
     price.min = 0;
     price.max = 999;
     price.required = true;
-    price.placeholder = 'Price 0-999';
-    const submit = element('button', 'Publish');
+    price.placeholder = t('Price 0-999');
+    const submit = element('button', t('Publish'));
     form.append(price, submit);
     form.addEventListener('submit', event => {
       event.preventDefault();
+      const amount = price.valueAsNumber;
+      if (!Number.isInteger(amount) || amount < 0 || amount > 999) {
+        report('Use a whole number from 0 to 999 for the price.');
+        price.focus();
+        return;
+      }
       void run(async () => {
-        await publishDesign(code, price.valueAsNumber);
+        await publishDesign(code, amount);
         await act('tick');
-        report(`Published as ${code}.`);
+        report('Published as {code}.', { code });
       }, submit);
     });
     parent.append(form);
@@ -473,14 +512,14 @@ export function createMenu({ act, place, onClose, initialView }) {
   function renderCollection() {
     const filters = element('div', '', 'game-actions');
     filters.setAttribute('role', 'group');
-    filters.setAttribute('aria-label', 'Filter collection');
+    filters.setAttribute('aria-label', t('Filter collection'));
     for (const [mode, label] of [['all', 'By acquisition'], ['raised', 'Raised'], ['unraised', 'Unraised']]) {
-      const control = button(label, () => {
+      const control = button(t(label), () => {
         collectionFilter = mode;
         draw();
         content.querySelector(`[data-collection-filter="${mode}"]`)?.focus();
       }, filters);
-      if (mode === 'all') control.title = 'All fish, oldest acquired first';
+      if (mode === 'all') control.title = t('All fish, oldest acquired first');
       control.dataset.collectionFilter = mode;
       control.setAttribute('aria-pressed', String(collectionFilter === mode));
     }
@@ -492,9 +531,9 @@ export function createMenu({ act, place, onClose, initialView }) {
         const waiting = !fish.author && fish.claimed === false;
         return { fish, waiting, available: waiting ? [0] : collectedStages(fish.code) };
       });
-    if (!entries.length) content.append(element('p', collectionFilter === 'raised' ? 'No fish raised to adulthood yet.' : 'No unraised fish.'));
+    if (!entries.length) content.append(element('p', t(collectionFilter === 'raised' ? 'No fish raised to adulthood yet.' : 'No unraised fish.')));
     if (entries.some(entry => entry.available.length)) {
-      content.append(element('p', 'Drag a fish to the tank, or select it and click the water.'));
+      content.append(element('p', t('Drag a fish to the tank, or select it and click the water.')));
     }
     for (const { fish: owned, waiting, available } of entries) {
       const { code } = owned;
@@ -502,18 +541,19 @@ export function createMenu({ act, place, onClose, initialView }) {
       const entry = element('article', '', 'fish-entry');
       entry.dataset.collectionCode = code;
       const heading = element('div', '', 'collection-heading');
-      heading.append(element('strong', species.name));
-      if (owned.matured) heading.append(element('span', '[RAISED]', 'collection-raised'));
-      if (waiting) heading.append(element('span', '[TO PLACE]', 'collection-waiting'));
-      else if (!available.length) heading.append(element('small', 'In tank'));
+      heading.append(element('strong', fishName(species)));
+      if (owned.matured) heading.append(element('span', t('[RAISED]'), 'collection-raised'));
+      if (waiting) heading.append(element('span', t('[TO PLACE]'), 'collection-waiting'));
+      else if (!available.length) heading.append(element('small', t('In tank')));
       entry.append(heading);
       if (available.length) {
         const diagrams = element('div', '', 'fish-stages');
-        for (const stage of available) placeControl(diagrams, code, stage, stages[stage], species.stages[stage]);
+        for (const stage of available) placeControl(diagrams, code, stage, species.stages[stage]);
         entry.append(diagrams);
       }
       if (owned.author) {
         const controls = element('div', '', 'game-actions');
+        controls.append(document.createTextNode(t('Head')));
         headDirectionButton(controls, species.facing ?? 'right', (facing, control) => {
           void run(async () => {
             await setFishFacing(code, facing);
@@ -525,7 +565,7 @@ export function createMenu({ act, place, onClose, initialView }) {
       }
       if (owned.published) {
         const actions = element('div', '', 'game-actions');
-        button(sharedMarket && owned.matured && !owned.author ? 'View and comment' : 'Fish details', () => {
+        button(t(sharedMarket && owned.matured && !owned.author ? 'View and comment' : 'Fish details'), () => {
           void run(() => openDetail(code));
         }, actions);
         entry.append(element('small', code), actions);
@@ -546,20 +586,20 @@ export function createMenu({ act, place, onClose, initialView }) {
   function renderMarket() {
     if (detail) {
       const owned = snapshot.owned.find(fish => fish.code === detail.code);
-      button('Back to fish', () => { void show('market'); }, content);
+      button(t('Back to fish'), () => { void show('market'); }, content);
       const entry = element('article', '', 'fish-entry');
-      entry.append(element('strong', detail.name), element('small', `${detail.code} / ${detail.price} o`));
+      entry.append(element('strong', fishName(detail)), element('small', `${detail.code} / ${detail.price} o`));
       const diagrams = element('div', '', 'fish-stages');
       detail.stages.forEach((art, stage) => {
         const figure = element('div');
-        figure.append(element('small', stages[stage]), preview(art));
+        figure.append(element('small', t(stages[stage])), preview(art));
         diagrams.append(figure);
       });
       entry.append(diagrams);
       if (detail.comment) entry.append(element('p', detail.comment));
       if (!owned) {
         const code = detail.code;
-        const purchase = button(detail.price ? 'Buy fry' : 'Claim free fry', () => {
+        const purchase = button(t(detail.price ? 'Buy fry' : 'Claim free fry'), () => {
           void run(async () => {
             await buyFish(code);
             await act('tick');
@@ -569,16 +609,23 @@ export function createMenu({ act, place, onClose, initialView }) {
         purchase.dataset.fishPrice = detail.price;
       } else if (sharedMarket && owned.matured && !owned.author) {
         const form = element('form', '', 'game-form');
-        const comment = input('Comment');
+        form.noValidate = true;
+        const comment = input(t('Comment'));
         comment.required = true;
-        comment.placeholder = 'Comment (20 chars max)';
-        const submit = element('button', 'Post comment');
+        comment.placeholder = t('Comment (20 chars max)');
+        const submit = element('button', t('Post comment'));
         form.append(comment, submit);
         form.addEventListener('submit', event => {
           event.preventDefault();
+          const message = comment.value.trim();
+          if (!message) {
+            report('Use 1 to 20 printable characters for the comment.');
+            comment.focus();
+            return;
+          }
           void run(async () => {
-            if ([...comment.value.trim()].length > 20) throw new Error('Use 20 characters or fewer.');
-            await leaveComment(detail.code, comment.value);
+            if ([...message].length > 20) throw new Error('Use 20 characters or fewer.');
+            await leaveComment(detail.code, message);
             await openDetail(detail.code);
             report('Comment saved.');
           }, submit);
@@ -595,7 +642,7 @@ export function createMenu({ act, place, onClose, initialView }) {
         ? [['recent', 'Recent'], ['random', 'Random'], ['popular', 'Popular']]
         : [['recent', 'Catalog'], ['random', 'Random']];
       for (const [mode, name] of options) {
-        const sort = button(name, () => {
+        const sort = button(t(name), () => {
           marketSort = mode;
           marketLoaded = false;
           marketList = [];
@@ -607,25 +654,31 @@ export function createMenu({ act, place, onClose, initialView }) {
       content.append(sorts);
     }
     const lookup = element('form', '', 'game-form');
-    const code = input('Fish code');
-    code.placeholder = 'Enter fish code';
+    lookup.noValidate = true;
+    const code = input(t('Fish code'));
+    code.placeholder = t('Enter fish code');
     code.required = true;
-    const find = element('button', 'Find');
+    const find = element('button', t('Find'));
     lookup.append(code, find);
     lookup.addEventListener('submit', event => {
       event.preventDefault();
+      if (!code.value.trim()) {
+        report('Enter fish code');
+        code.focus();
+        return;
+      }
       void run(() => openDetail(code.value), find);
     });
     content.append(lookup);
-    if (marketLoaded && !marketList.length) content.append(element('p', 'No fish published yet.'));
+    if (marketLoaded && !marketList.length) content.append(element('p', t('No fish published yet.')));
     for (const fish of marketList) {
       const entry = element('article', '', 'fish-entry');
       entry.append(preview(fish.fry ?? fish.stages[2]));
-      button(`${fish.name} / ${fish.price} o`, () => { void run(() => openDetail(fish.code)); }, entry);
+      button(`${fishName(fish)} / ${fish.price} o`, () => { void run(() => openDetail(fish.code)); }, entry);
       content.append(entry);
     }
     if (before) {
-      const more = button('Load more', () => {
+      const more = button(t('Load more'), () => {
         void run(async () => {
           const sequence = updateSequence;
           const results = await listFish(before, marketSort);
@@ -651,12 +704,12 @@ export function createMenu({ act, place, onClose, initialView }) {
     }
     content.replaceChildren();
     if (!snapshot) {
-      content.append(element('p', 'Connecting...'));
+      content.append(element('p', t('Connecting...')));
       return;
     }
     viewKey = dataKey();
     if (view === 'tutorial') content.append(tutorial);
-    else if (view === 'editor') content.append(editor);
+    else if (view === 'editor') content.append(editor.node);
     else if (view === 'market') renderMarket();
     else renderCollection();
     updateLabels();

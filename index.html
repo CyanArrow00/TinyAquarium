@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN" data-market="static">
+<html lang="en" data-market="static">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#242424">
-  <title>Tiny ASCII Aquarium</title>
+  <title data-i18n>Tiny ASCII Aquarium</title>
   <link rel="stylesheet" href="./menu.css">
   <style>
     :root {
@@ -124,6 +124,8 @@
 
     .surface { color: color-mix(in srgb, var(--blue) 62%, var(--deep)); --glow: var(--blue); }
     .coral { color: color-mix(in srgb, var(--blue) 62%, var(--deep)); --glow: var(--indigo); }
+    .coral-tip { display: inline-block; width: 1ch; height: 1lh; vertical-align: top; text-align: center; }
+    .coral-tip > span { font-family: Arial, sans-serif; }
     .bubble { color: color-mix(in srgb, var(--ice) 52%, var(--deep)); --glow: var(--blue); }
     .weed { color: var(--teal); --glow: var(--teal); }
     .sand { color: color-mix(in srgb, var(--teal) 66%, var(--deep)); --glow: var(--teal); }
@@ -171,7 +173,7 @@
 <body>
   <div id="screen">
   <main>
-    <pre class="tank" id="tank" tabindex="0" role="group" aria-label="鱼缸。点击水域投喂，点击鱼可收藏，右键或触屏双击敲玻璃，方向键移动投喂点，空格投喂，P 键暂停或继续画面"><span id="frame" aria-hidden="true">
+    <pre class="tank" id="tank" tabindex="0" role="group" data-i18n-attrs="aria-label" aria-label="Aquarium. Click the water to feed, click a fish to collect, right-click or double-tap to knock on the glass. Use the arrow keys to move the cursor, Space to feed, and P to pause or resume."><span id="frame" aria-hidden="true">
    <span class="surface">--~---</span>       <span class="surface">---~--</span>       <span class="surface">----^-</span>       <span class="surface">--~---</span>
 
         <span class="silt">`-..</span>                     <span class="silt">.-`</span>
@@ -184,31 +186,35 @@
                          <span class="ice">&gt;-o&gt;</span>
 
 
-       <span class="weed">|</span>                          <span class="coral">Y     Y</span>
-       <span class="weed">\ |</span>                        <span class="coral">|  Y  |</span>     <span class="weed">/</span>
+       <span class="weed">|</span>                          <span class="coral"><span class="coral-tip"><span>Y</span></span>     <span class="coral-tip"><span>Y</span></span></span>
+       <span class="weed">\ |</span>                        <span class="coral">|  <span class="coral-tip"><span>Y</span></span>  |</span>     <span class="weed">/</span>
      <span class="weed">|  \| /</span>                       <span class="coral">\ | /</span>    <span class="weed">\  |</span>
      <span class="weed">\   |/</span>           <span class="sand">__</span>            <span class="coral">\|/</span>      <span class="weed">\| /</span>
   <span class="sand">_</span>    <span class="weed">\|/</span>   <span class="sand">.</span>      <span class="sand">._/  \_.</span>      <span class="sand">.</span>    <span class="coral">|</span>       <span class="weed">\|/</span>   <span class="sand">_</span>
 </span><span class="cell-size" aria-hidden="true"></span></pre>
   </main>
-  <details class="game-menu" id="game-menu" lang="en">
-    <summary class="menu-toggle" id="menu-toggle" aria-label="Aquarium menu"><span aria-hidden="true">[=]</span></summary>
+  <details class="game-menu" id="game-menu">
+    <summary class="menu-toggle" id="menu-toggle" data-i18n-attrs="aria-label" aria-label="Aquarium menu"><span aria-hidden="true">[=]</span></summary>
     <div class="menu-panel" id="menu-panel">
       <div class="ascii-rule" aria-hidden="true"><span></span></div>
       <div class="menu-scroll">
-        <nav aria-label="Aquarium sections"></nav>
+        <nav data-i18n-attrs="aria-label" aria-label="Aquarium sections"></nav>
         <p class="menu-balance" data-balance hidden></p>
-        <p class="tank-notice" data-crowd hidden>Tank is crowded.</p>
+        <p class="tank-notice" data-crowd data-i18n hidden>Tank is crowded.</p>
         <div class="menu-content">
           <div class="tutorial-copy">
-            <p>Click or tap the water to spend a bubble and drop food.</p>
-            <p>Right-click or double-tap to knock on the glass.</p>
-            <p>Fish release bubbles. You earn a bubble when it pops at the surface.</p>
-            <p>Click any fish, then click [+] to add it to Collection.</p>
-            <p>Draw a fish in Draw and save it to Collection.<span class="publish-help"> Then you can publish it to Fish.</span></p>
+            <div class="game-actions" role="group" data-i18n-attrs="aria-label" aria-label="Language">
+              <button type="button" data-language="zh-CN" data-i18n-attrs="aria-label" aria-label="Chinese" aria-pressed="false">CN</button>
+              <button type="button" data-language="en" data-i18n-attrs="aria-label" aria-label="English" aria-pressed="true">EN</button>
+            </div>
+            <p data-i18n>Click or tap the water to spend a bubble and drop food.</p>
+            <p data-i18n>Right-click or double-tap to knock on the glass.</p>
+            <p data-i18n>Fish release bubbles. You earn a bubble when it pops at the surface.</p>
+            <p data-i18n>Click any fish, then click [+] to add it to Collection.</p>
+            <p><span data-i18n>Draw a fish in Draw and save it to Collection.</span><span class="publish-help"> <span data-i18n>Then you can publish it to Fish.</span></span></p>
           </div>
-          <p>Aquarium preview.</p>
-          <a class="online-game" href="https://tiny-aquarium.tiny-aquarium.workers.dev/">[ Open online game ]</a>
+          <p data-i18n>Aquarium preview.</p>
+          <a class="online-game" data-i18n href="https://tiny-aquarium.tiny-aquarium.workers.dev/">[ Open online game ]</a>
         </div>
         <p class="menu-status" role="status"></p>
       </div>
@@ -216,7 +222,7 @@
     </div>
   </details>
   <span class="feed-notice" id="feed-notice" role="status"></span>
-  <button id="archive-fish" class="archive-fish" type="button" title="收藏这条鱼" aria-label="收藏这条鱼" hidden>[+]</button>
+  <button id="archive-fish" class="archive-fish" type="button" data-i18n-attrs="title aria-label" title="Collect this fish" aria-label="Collect this fish" hidden>[+]</button>
   </div>
 
   <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
@@ -231,8 +237,11 @@
     </filter>
   </svg>
 
+  <script src="./i18n.js"></script>
   <script>
     'use strict';
+
+    const { t } = window.aquariumText;
 
     let columns = 54;
     let rows = 26;
@@ -684,7 +693,9 @@
             markup += `<span class="${custom ? 'fish-ink' : ink}"${style}${owner}>`;
           }
         }
-        markup += escapeGlyph[cell.glyph] || cell.glyph;
+        markup += ink === 'coral' && cell.glyph === 'Y'
+          ? '<span class="coral-tip"><span>Y</span></span>'
+          : escapeGlyph[cell.glyph] || cell.glyph;
       }
       return ink ? `${markup}</span>` : markup;
     }
@@ -875,7 +886,7 @@
     }
 
     function showFeedNotice({ clientX, clientY }) {
-      feedNotice.textContent = '泡泡不足';
+      feedNotice.textContent = t('Not enough bubbles.');
       const { width, height } = feedNotice.getBoundingClientRect();
       const margin = 8;
       const above = clientY - height - 12;
@@ -1147,9 +1158,17 @@
         receiveState(first);
         setInterval(poll, 1000);
       } catch {
-        document.querySelector('.menu-status').textContent = 'Could not start the game on this page.';
+        const status = document.querySelector('.menu-status');
+        const showStartupError = () => { status.textContent = t('Could not start the game on this page.'); };
+        showStartupError();
+        document.addEventListener('aquarium-language-change', showStartupError);
       }
     }
+
+    document.addEventListener('aquarium-language-change', () => {
+      clearTimeout(feedNoticeTimeout);
+      feedNotice.textContent = '';
+    });
 
     const initialMenuView = setupMenuIntro();
     showPreviewFish();

@@ -25,6 +25,7 @@ STATIC = {
     '/market.js': ('market.js', 'text/javascript; charset=utf-8'),
     '/menu.js': ('menu.js', 'text/javascript; charset=utf-8'),
     '/menu.css': ('menu.css', 'text/css; charset=utf-8'),
+    '/i18n.js': ('i18n.js', 'text/javascript; charset=utf-8'),
 }
 
 SCHEMA = '''
