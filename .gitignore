@@ -1,0 +1,5 @@
+/aquarium.sqlite3*
+__pycache__/
+/.worker-assets/
+/.wrangler/
+/node_modules/

@@ -1,0 +1,17 @@
+{
+  "name": "tiny-aquarium",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node cloudflare/build-assets.mjs",
+    "test": "node --test cloudflare/worker.test.mjs",
+    "dev:cloud": "wrangler d1 migrations apply tiny-aquarium-market --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply tiny-aquarium-market --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  }
+}
