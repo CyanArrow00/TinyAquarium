@@ -209,7 +209,7 @@
             <p data-i18n>Click or tap the water to spend one fish bubble and drop food.</p>
             <p data-i18n>Right-click or double-tap to knock on the glass.</p>
             <p data-i18n>When a bubble from a fish pops at the surface, you earn one fish bubble.</p>
-            <p data-i18n>Click any fish, then click [+] to add it to Collection.</p>
+            <p data-i18n>Click any fish, then click the [ + ] beside it to put it away.</p>
             <p data-i18n>In Draw, finish the fry, juvenile, and adult designs, then save the fish to Collection.</p>
             <p data-i18n>Set a price in Collection and publish your fish to Fish so other players can buy its fry.</p>
           </div>
@@ -459,6 +459,7 @@
     let page;
     let menu;
     let sendAquarium;
+    let growthAudio;
 
     function newPageToken() {
       return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -490,8 +491,43 @@
       return snapshot ? snapshot.clock + (performance.now() - syncTime) / 1000 : 0;
     }
 
+    function enableGrowthAudio(event) {
+      if (!event.isTrusted || growthAudio?.state === 'running') return;
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      try {
+        growthAudio ??= new Audio();
+        void growthAudio.resume().catch(() => {});
+      } catch {}
+    }
+
+    function playGrowthSound() {
+      if (growthAudio?.state !== 'running') return;
+      const start = growthAudio.currentTime;
+      for (const [frequency, delay, peak] of [[523.25, 0, .055], [659.25, .075, .04]]) {
+        const at = start + delay;
+        const tone = growthAudio.createOscillator();
+        const volume = growthAudio.createGain();
+        tone.type = 'sine';
+        tone.frequency.value = frequency;
+        volume.gain.setValueAtTime(0, at);
+        volume.gain.linearRampToValueAtTime(peak, at + .012);
+        volume.gain.exponentialRampToValueAtTime(.001, at + .13);
+        volume.gain.linearRampToValueAtTime(0, at + .15);
+        tone.connect(volume);
+        volume.connect(growthAudio.destination);
+        tone.onended = () => {
+          tone.disconnect();
+          volume.disconnect();
+        };
+        tone.start(at);
+        tone.stop(at + .15);
+      }
+    }
+
     function receiveState(next) {
       const swimmers = new Map((snapshot ? fish : []).map(swimmer => [swimmer.id, swimmer]));
+      let shouldPlayGrowthSound = false;
       fish = next.swimmers.map(record => {
         const species = next.species[record.species];
         const swimmer = swimmers.get(record.id);
@@ -500,6 +536,7 @@
           const grew = record.stage > swimmer.stage;
           setStage(swimmer, record.stage, species);
           if (grew && !paused && !document.hidden) {
+            shouldPlayGrowthSound = true;
             growthWaves.push({
               x: swimmer.x / right, y: swimmer.y / waterBottom,
               radius: swimmer.radius, height: swimmer.height, started: elapsed,
@@ -510,6 +547,7 @@
         }
         return swimmer;
       });
+      if (shouldPlayGrowthSound) playGrowthSound();
       const previousFood = new Map(food.map(pellet => [pellet.id, pellet]));
       food = next.pellets.map(record => previousFood.get(record.id) || {
         id: record.id, x: Math.round(record.x * right),
@@ -1079,6 +1117,9 @@
       cursor.visible = false;
       draw();
     });
+
+    document.addEventListener('pointerup', enableGrowthAudio, { passive: true, capture: true });
+    document.addEventListener('keydown', enableGrowthAudio, { passive: true, capture: true });
 
     document.addEventListener('keydown', event => {
       if (event.repeat || event.key.toLowerCase() !== 'p' || event.metaKey || event.ctrlKey || event.altKey

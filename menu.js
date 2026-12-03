@@ -4,6 +4,12 @@ const { t, errorText, fishName } = window.aquariumText;
 const stages = ['Fry', 'Juvenile', 'Adult'];
 const sizes = [5, 7, 9];
 const maxBoardSize = 16;
+const collectionFilters = {
+  all: { label: 'By acquisition', matches: () => true },
+  raised: { label: 'Raised', matches: fish => fish.matured, empty: 'No fish raised to adulthood yet.' },
+  unraised: { label: 'Unraised', matches: fish => !fish.matured, empty: 'No unraised fish.' },
+  drawn: { label: 'My Drawings', matches: fish => fish.author, empty: 'Fish you draw will appear here.' },
+};
 const palette = [
   '#242424', '#454545', '#777777', '#b1b1b1', '#e4e4e4', '#ffffff', '#fff4e1', '#cfa970',
   '#a75441', '#f06d59', '#fe9b70', '#ffc349', '#f1ff5e', '#d2d653', '#8cc95f', '#47a663',
@@ -512,7 +518,7 @@ export function createMenu({ act, place, onClose, initialView }) {
     const filters = element('div', '', 'game-actions');
     filters.setAttribute('role', 'group');
     filters.setAttribute('aria-label', t('Filter collection'));
-    for (const [mode, label] of [['all', 'By acquisition'], ['raised', 'Raised'], ['unraised', 'Unraised']]) {
+    for (const [mode, { label }] of Object.entries(collectionFilters)) {
       const control = button(t(label), () => {
         collectionFilter = mode;
         draw();
@@ -524,13 +530,14 @@ export function createMenu({ act, place, onClose, initialView }) {
     }
     content.append(filters);
 
+    const filter = collectionFilters[collectionFilter];
     const entries = collectionEntries()
-      .filter(fish => collectionFilter === 'all' || fish.matured === (collectionFilter === 'raised'))
+      .filter(filter.matches)
       .map(fish => {
         const waiting = !fish.author && fish.claimed === false;
         return { fish, waiting, available: waiting ? [0] : collectedStages(fish.code) };
       });
-    if (!entries.length) content.append(element('p', t(collectionFilter === 'raised' ? 'No fish raised to adulthood yet.' : 'No unraised fish.')));
+    if (!entries.length && filter.empty) content.append(element('p', t(filter.empty)));
     if (entries.some(entry => entry.available.length)) {
       content.append(element('p', t('Drag a fish to the tank, or select it and click the water.')));
     }
