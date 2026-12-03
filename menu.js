@@ -1,4 +1,4 @@
-import { browserGame, sharedMarket, buyFish, findFish, leaveComment, listFish, publishDesign, saveDesign, setFishFacing } from './market.js';
+import { browserGame, buyFish, findFish, leaveComment, listFish, publishDesign, saveDesign, setFishFacing } from './market.js';
 
 const { t, errorText, fishName } = window.aquariumText;
 const stages = ['Fry', 'Juvenile', 'Adult'];
@@ -326,7 +326,6 @@ export function createMenu({ act, place, onClose, initialView }) {
   const nav = panel.querySelector('nav');
   const content = panel.querySelector('.menu-content');
   const tutorial = content.querySelector('.tutorial-copy');
-  const onlineGame = content.querySelector('.online-game');
   const status = panel.querySelector('.menu-status');
   const views = { tutorial: 'Tutorial', market: 'Fish', editor: 'Draw', archive: 'Collection' };
   let view = initialView;
@@ -561,11 +560,11 @@ export function createMenu({ act, place, onClose, initialView }) {
           }, control);
         });
         entry.append(controls);
-        if (sharedMarket && !owned.published) publishForm(entry, code);
+        if (!owned.published) publishForm(entry, code);
       }
       if (owned.published) {
         const actions = element('div', '', 'game-actions');
-        button(t(sharedMarket && owned.matured && !owned.author ? 'View and comment' : 'Fish details'), () => {
+        button(t(owned.matured && !owned.author ? 'View and comment' : 'Fish details'), () => {
           void run(() => openDetail(code));
         }, actions);
         entry.append(element('small', code), actions);
@@ -607,7 +606,7 @@ export function createMenu({ act, place, onClose, initialView }) {
           }, purchase);
         }, entry);
         purchase.dataset.fishPrice = detail.price;
-      } else if (sharedMarket && owned.matured && !owned.author) {
+      } else if (owned.matured && !owned.author) {
         const form = element('form', '', 'game-form');
         form.noValidate = true;
         const comment = input(t('Comment'));
@@ -635,12 +634,9 @@ export function createMenu({ act, place, onClose, initialView }) {
       content.append(entry);
       return;
     }
-    if (!sharedMarket) content.append(onlineGame);
     if (browserGame) {
       const sorts = element('div', '', 'game-actions');
-      const options = sharedMarket
-        ? [['recent', 'Recent'], ['random', 'Random'], ['popular', 'Popular']]
-        : [['recent', 'Default Fish'], ['random', 'Random']];
+      const options = [['recent', 'Recent'], ['random', 'Random'], ['popular', 'Popular'], ['default', 'Default Fish']];
       for (const [mode, name] of options) {
         const sort = button(t(name), () => {
           marketSort = mode;

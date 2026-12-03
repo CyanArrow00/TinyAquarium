@@ -1,9 +1,11 @@
 import { MarketError, facingValue, fishCode, fishDesign, priceValue, textValue } from '../fish-design.mjs';
+import starterFish from '../starter-fish.json' with { type: 'json' };
 
 const pageSize = 24;
 const pageLimit = pageSize + 1;
 const maxRequestBytes = 16384;
 const listColumns = "id, code, name, price, facing, random_key, review_count, json_extract(stages, '$[0]') AS fry";
+const defaultFishCodes = starterFish.map(fish => fish.code);
 
 function reply(body, status = 200) {
   return Response.json(body, {
@@ -50,6 +52,12 @@ async function randomFish(db, cursor) {
 
 async function listFish(db, search) {
   const mode = search.get('sort') || 'recent';
+  if (mode === 'default') {
+    const slots = defaultFishCodes.map(() => '?').join(', ');
+    const { results } = await db.prepare(`SELECT ${listColumns} FROM fish
+      WHERE code IN (${slots}) ORDER BY id DESC`).bind(...defaultFishCodes).all();
+    return { fish: results.map(row => publicFish(row, true)), before: null };
+  }
   let records;
   let pivot;
   if (mode === 'random') {

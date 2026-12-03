@@ -20,8 +20,8 @@ PAGE_SIZE = 24
 CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 PALETTE = {'gold', 'blue', 'ice', 'ivory'}
 STATIC = {
-    '/': ('index.html', 'text/html; charset=utf-8'),
-    '/index.html': ('index.html', 'text/html; charset=utf-8'),
+    '/': ('cloudflare/_aquarium.html', 'text/html; charset=utf-8'),
+    '/index.html': ('cloudflare/_aquarium.html', 'text/html; charset=utf-8'),
     '/market.js': ('market.js', 'text/javascript; charset=utf-8'),
     '/menu.js': ('menu.js', 'text/javascript; charset=utf-8'),
     '/menu.css': ('menu.css', 'text/css; charset=utf-8'),
@@ -157,8 +157,8 @@ class AquariumHandler(BaseHTTPRequestHandler):
         if location.path in STATIC:
             filename, content_type = STATIC[location.path]
             body = (ROOT / filename).read_bytes()
-            if filename == 'index.html':
-                body = body.replace(b'data-market="static"', b'data-market="python"', 1)
+            if filename == 'cloudflare/_aquarium.html':
+                body = body.replace(b'data-market="online"', b'data-market="python"', 1)
             self.respond(200, body, content_type)
         else:
             self.handle_api(location)

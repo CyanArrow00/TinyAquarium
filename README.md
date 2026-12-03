@@ -1,16 +1,14 @@
 # Tiny Aquarium
 
-直接打开[在线试玩](https://tiny-aquarium.tiny-aquarium.workers.dev/)即可玩，并使用公共鱼市。GitHub Pages 等静态托管页面也可直接玩，鱼缸、画板和收藏存在当前浏览器，鱼库提供八种官方作品。
+直接打开[在线游戏](https://tiny-aquarium.tiny-aquarium.workers.dev/)即可开始玩。GitHub Pages 和仓库的 `index.html` 都会跳转到这个地址，同一浏览器从任一入口打开时读取同一份存档。
 
-在电脑上双击 `index.html` 会看到鱼缸预览，打开左上角菜单即可从预览进入在线试玩。
-
-如需运行本地 Python 服务，在项目目录执行以下命令，再打开 `http://127.0.0.1:8000/`。Windows 可以使用 `py -3 server.py`。
+开发者可以在项目目录运行本地 Python 测试服务，再打开 `http://127.0.0.1:8000/`。Windows 可以使用 `py -3 server.py`。
 
 ```sh
 python3 server.py
 ```
 
-服务端将公共鱼库和游客存档保存在 `aquarium.sqlite3`。多个浏览器访问同一服务时共享鱼库，各自使用独立的游客会话。网页和 API 使用同一个地址，部署时由支持 Python 的环境运行服务。
+Python 测试服务将测试鱼库和游客存档保存在 `aquarium.sqlite3`。多个浏览器访问同一测试服务时共享鱼库，各自使用独立的游客会话。
 
 ## 试玩
 
@@ -23,9 +21,9 @@ python3 server.py
 
 试玩地址：[Tiny Aquarium](https://tiny-aquarium.tiny-aquarium.workers.dev)。
 
-在线版把鱼缸、鱼泡泡、收藏和已购鱼保存在访问者的浏览器。Worker 静态资源和鱼库 API 共用一个地址，D1 保存公开作品和评价。线上和本地鱼库都提供八种官方试玩作品，Python 试玩存档保存在本地 SQLite。
+在线游戏把鱼缸、鱼泡泡、收藏和已购鱼保存在访问者的浏览器。Worker 网页和鱼库 API 共用一个地址，D1 保存公开作品和评价。「默认鱼」筛选包含八种内置作品。旧 GitHub Pages 试玩的浏览器存档属于原网址，继续保存在原处。
 
-维护者使用 Node.js 22.13.0 或更新版本。运行 `npm ci` 后，可用 `npm test` 校验鱼库接口，用 `npm run dev:cloud` 启动本机 Worker 和本地 D1 环境。
+维护者使用 Node.js 22.13.0 或更新版本。游戏页面源文件是 `cloudflare/_aquarium.html`。运行 `npm ci` 后，可用 `npm test` 校验鱼库接口，用 `npm run dev:cloud` 启动本机 Worker 和本地 D1 环境。
 
 线上 D1 `tiny-aquarium-market` 已在 `wrangler.jsonc` 中绑定。维护者可通过 `npx wrangler login --scopes account:read user:read workers:write workers_scripts:write d1:write` 授权，再运行 `npm run deploy`。部署脚本应用 D1 迁移，并构建和发布 Worker 及网页。已连入 Cloudflare 的 Git 分支可以使用同样的脚本自动部署。
 

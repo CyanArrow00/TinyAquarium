@@ -83,6 +83,17 @@ test('a reviewer may replace a short review and authors may update their own dir
   assert.equal(data.reviewer_hash, undefined);
 });
 
+test('the default fish filter excludes player works', async t => {
+  const { call } = market(t);
+  const starter = { ...design, code: 'TQ-LUNA-JELY', name: 'Moon Jellyfish' };
+  await call('fish', { body: starter, token: author });
+  await call('fish', { body: design, token: reader });
+  const result = await call('fish?sort=default');
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.data.fish.map(fish => fish.code), [starter.code]);
+  assert.equal(result.data.before, null);
+});
+
 test('recent, random and popular pagination cover all work once', async t => {
   const { call, sqlite } = market(t);
   const count = 75;
