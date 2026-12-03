@@ -14,7 +14,7 @@ python3 server.py
 
 ## 试玩
 
-- 新游客有 6 个泡泡和 3 条鱼苗。左键点击水域消耗 1 个泡泡并投放一颗鱼食，右键敲玻璃。
+- 新游客有 6 个鱼泡泡和 3 条鱼苗。左键点击水域消耗 1 个鱼泡泡并投放一颗鱼食，右键敲玻璃。
 - 可以把鱼食投在不同位置，观察鱼苗如何抢食。达标后约 10 秒开始切换阶段。
 - 打开左上角的 `[=]` 菜单，在 `Draw` 完成三个阶段，保存后在 `Collection` 直接领养或定价发布。另一个浏览器或无痕窗口可以在 `Fish` 购买，随后从 `Collection` 把标有 `[TO PLACE]` 的鱼苗放进鱼缸。
 - 如果要从新开局重试，可以打开新的无痕会话。也可使用 `python3 server.py --port 8765 --db /tmp/tiny-aquarium-playtest.sqlite3` 启动独立的试玩数据库。
@@ -23,7 +23,7 @@ python3 server.py
 
 试玩地址：[Tiny Aquarium](https://tiny-aquarium.tiny-aquarium.workers.dev)。
 
-在线版把鱼缸、泡泡、收藏和已购鱼保存在访问者的浏览器。Worker 静态资源和鱼库 API 共用一个地址，D1 保存公开作品和评价。线上和本地鱼库都提供八种官方试玩作品，Python 试玩存档保存在本地 SQLite。
+在线版把鱼缸、鱼泡泡、收藏和已购鱼保存在访问者的浏览器。Worker 静态资源和鱼库 API 共用一个地址，D1 保存公开作品和评价。线上和本地鱼库都提供八种官方试玩作品，Python 试玩存档保存在本地 SQLite。
 
 维护者使用 Node.js 22.13.0 或更新版本。运行 `npm ci` 后，可用 `npm test` 校验鱼库接口，用 `npm run dev:cloud` 启动本机 Worker 和本地 D1 环境。
 
@@ -50,8 +50,8 @@ const purchase = await market.buyFish(fish.code);
 console.log(purchase.guest.coins, purchase.guest.owned);
 ```
 
-- `getGuest()` 返回泡泡余额和已拥有的公开作品。
+- `getGuest()` 返回鱼泡泡余额和已拥有的公开作品。
 - `listFish(before)` 返回最近发布的作品。用返回的 `before` 继续翻页，直到它为 `null`。
 - `findFish(code)` 用于打开对应作品。鱼码支持大小写和省略连字符。
 - `publishFish()` 接收 1 至 5 行 ASCII 字符画，每行最多 11 格。可用颜色为 `gold`、`blue`、`ice`、`ivory`。发布成功后返回唯一鱼码，作品会加入作者自己的收藏。
-- `buyFish(code)` 扣除作品标价并全额给作者入账。早期兼容接口发布的作品默认标价为 20 泡泡。重复购买同一作品仅返回已购记录。
+- `buyFish(code)` 扣除作品标价并全额给作者入账。早期兼容接口发布的作品默认标价为 20 个鱼泡泡。重复购买同一作品仅返回已购记录。

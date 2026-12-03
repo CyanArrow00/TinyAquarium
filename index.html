@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#242424">
-  <title data-i18n>Tiny ASCII Aquarium</title>
+  <title>Tiny ASCII Aquarium</title>
   <link rel="stylesheet" href="./menu.css">
   <style>
     :root {
@@ -25,6 +25,7 @@
 
     body { margin: 0; overflow: hidden; }
     [data-market="static"] .publish-help { display: none; }
+    :root:not([data-market="static"]) .online-publish-help { display: none; }
 
     #screen {
       position: fixed;
@@ -207,11 +208,13 @@
               <button type="button" data-language="zh-CN" data-i18n-attrs="aria-label" aria-label="Chinese" aria-pressed="false">CN</button>
               <button type="button" data-language="en" data-i18n-attrs="aria-label" aria-label="English" aria-pressed="true">EN</button>
             </div>
-            <p data-i18n>Click or tap the water to spend a bubble and drop food.</p>
+            <p data-i18n>Click or tap the water to spend one fish bubble and drop food.</p>
             <p data-i18n>Right-click or double-tap to knock on the glass.</p>
-            <p data-i18n>Fish release bubbles. You earn a bubble when it pops at the surface.</p>
+            <p data-i18n>When a bubble from a fish pops at the surface, you earn one fish bubble.</p>
             <p data-i18n>Click any fish, then click [+] to add it to Collection.</p>
-            <p><span data-i18n>Draw a fish in Draw and save it to Collection.</span><span class="publish-help"> <span data-i18n>Then you can publish it to Fish.</span></span></p>
+            <p data-i18n>In Draw, finish the fry, juvenile, and adult designs, then save the fish to Collection.</p>
+            <p class="publish-help" data-i18n>Set a price in Collection and publish your fish to Fish so other players can buy its fry.</p>
+            <p class="online-publish-help" data-i18n>To sell your fish to other players, draw and save it in the online game, then set a price in Collection and publish it to Fish.</p>
           </div>
           <p data-i18n>Aquarium preview.</p>
           <a class="online-game" data-i18n href="https://tiny-aquarium.tiny-aquarium.workers.dev/">[ Open online game ]</a>
@@ -886,7 +889,7 @@
     }
 
     function showFeedNotice({ clientX, clientY }) {
-      feedNotice.textContent = t('Not enough bubbles.');
+      feedNotice.textContent = t('Not enough fish bubbles.');
       const { width, height } = feedNotice.getBoundingClientRect();
       const margin = 8;
       const above = clientY - height - 12;

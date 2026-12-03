@@ -11,7 +11,7 @@ function starterCatalog() {
     fetch(new URL('./starter-fish.json', import.meta.url)),
     import('./fish-design.mjs'),
   ]).then(async ([response, { starterFishDesign }]) => {
-    if (!response.ok) throw new Error('Could not load the official fish.');
+    if (!response.ok) throw new Error('Could not load the default fish.');
     return (await response.json()).map(starterFishDesign).reverse();
   }).catch(error => {
     catalog = undefined;

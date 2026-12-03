@@ -36,7 +36,7 @@ function input(label, type = 'text') {
 function showHeadDirection(control, facing) {
   control.dataset.facing = facing;
   control.textContent = facing === 'left' ? '<' : '>';
-  const label = t(facing === 'left' ? 'Head faces left. Click to switch.' : 'Head faces right. Click to switch.');
+  const label = t(facing === 'left' ? 'Head direction: left. Click to switch.' : 'Head direction: right. Click to switch.');
   control.title = label;
   control.setAttribute('aria-label', label);
 }
@@ -309,7 +309,7 @@ function createEditor(submit, report) {
     help.textContent = t('Click a cell and type. Arrow keys move between cells. Right-click to erase.');
     hex.setAttribute('aria-label', t('Hex color'));
     colorLabel.textContent = t('Color');
-    headLabel.textContent = t('Head');
+    headLabel.textContent = t('Head direction');
     showHeadDirection(head, facing);
     tabButtons.forEach((tab, index) => { tab.textContent = t(stages[index]); });
     drawGrid();
@@ -437,7 +437,7 @@ export function createMenu({ act, place, onClose, initialView }) {
     if (!snapshot || !shell.open) return;
     const label = panel.querySelector('[data-balance]');
     label.hidden = false;
-    label.textContent = t('Bubbles: {balance} o / Feed: {cost} o', { balance: snapshot.coins, cost: snapshot.feedCost });
+    label.textContent = t('Fish Bubbles: {balance} o / Feed: {cost} o', { balance: snapshot.coins, cost: snapshot.feedCost });
     const purchase = content.querySelector('[data-fish-price]');
     if (purchase) purchase.disabled = busy || snapshot.coins < Number(purchase.dataset.fishPrice);
     panel.querySelector('[data-crowd]').hidden = snapshot.swimmers.length <= 18;
@@ -468,7 +468,7 @@ export function createMenu({ act, place, onClose, initialView }) {
   function publishForm(parent, code) {
     const form = element('form', '', 'game-form');
     form.noValidate = true;
-    const price = input(t('Price in bubbles'), 'number');
+    const price = input(t('Price in fish bubbles'), 'number');
     price.min = 0;
     price.max = 999;
     price.required = true;
@@ -553,7 +553,7 @@ export function createMenu({ act, place, onClose, initialView }) {
       }
       if (owned.author) {
         const controls = element('div', '', 'game-actions');
-        controls.append(document.createTextNode(t('Head')));
+        controls.append(document.createTextNode(t('Head direction')));
         headDirectionButton(controls, species.facing ?? 'right', (facing, control) => {
           void run(async () => {
             await setFishFacing(code, facing);
@@ -640,7 +640,7 @@ export function createMenu({ act, place, onClose, initialView }) {
       const sorts = element('div', '', 'game-actions');
       const options = sharedMarket
         ? [['recent', 'Recent'], ['random', 'Random'], ['popular', 'Popular']]
-        : [['recent', 'Catalog'], ['random', 'Random']];
+        : [['recent', 'Default Fish'], ['random', 'Random']];
       for (const [mode, name] of options) {
         const sort = button(t(name), () => {
           marketSort = mode;

@@ -1,6 +1,5 @@
 (() => {
   const chinese = {
-    'Tiny ASCII Aquarium': '迷你字符鱼缸',
     'Aquarium. Click the water to feed, click a fish to collect, right-click or double-tap to knock on the glass. Use the arrow keys to move the cursor, Space to feed, and P to pause or resume.':
       '鱼缸。点击水域投喂，点击鱼可收藏，右键或触屏双击敲玻璃。方向键移动投喂点，空格投喂，P 键暂停或继续。',
     'Aquarium menu': '鱼缸菜单',
@@ -10,12 +9,14 @@
     Language: '语言',
     Chinese: '中文',
     English: '英文',
-    'Click or tap the water to spend a bubble and drop food.': '点击水域消耗一个泡泡，投下一颗鱼食。',
+    'Click or tap the water to spend one fish bubble and drop food.': '点击水域消耗一个鱼泡泡，投下一颗鱼食。',
     'Right-click or double-tap to knock on the glass.': '鼠标右键或触屏双击可以敲玻璃。',
-    'Fish release bubbles. You earn a bubble when it pops at the surface.': '鱼吐出的泡泡升到水面破裂后会入账。',
+    'When a bubble from a fish pops at the surface, you earn one fish bubble.': '鱼吐出的泡泡升到水面破裂后，你获得一个鱼泡泡。',
     'Click any fish, then click [+] to add it to Collection.': '点击任意鱼，再点旁边的 [+] 就能收藏。',
-    'Draw a fish in Draw and save it to Collection.': '在「绘画」画鱼，然后存入「收藏」。',
-    'Then you can publish it to Fish.': '还可以把作品发布到「鱼库」。',
+    'In Draw, finish the fry, juvenile, and adult designs, then save the fish to Collection.': '在「绘画」完成鱼苗、幼鱼和成鱼三张图，再保存到「收藏」。',
+    'Set a price in Collection and publish your fish to Fish so other players can buy its fry.': '在「收藏」中定价并发布到「鱼库」，其他玩家就能购买这条鱼的鱼苗。',
+    'To sell your fish to other players, draw and save it in the online game, then set a price in Collection and publish it to Fish.':
+      '要让其他玩家购买，请在在线版完成绘画和保存，再从「收藏」定价并发布到「鱼库」。',
     'Aquarium preview.': '鱼缸预览。',
     '[ Open online game ]': '[ 打开在线游戏 ]',
     Tutorial: '教程',
@@ -25,9 +26,9 @@
     Fry: '鱼苗',
     Juvenile: '幼鱼',
     Adult: '成鱼',
-    Head: '鱼头',
-    'Head faces left. Click to switch.': '鱼头朝左，点击切换。',
-    'Head faces right. Click to switch.': '鱼头朝右，点击切换。',
+    'Head direction': '鱼头方向',
+    'Head direction: left. Click to switch.': '鱼头方向：朝左，点击切换。',
+    'Head direction: right. Click to switch.': '鱼头方向：朝右，点击切换。',
     'Add column': '添加一列',
     'Add row': '添加一行',
     'Fish name': '鱼名',
@@ -39,9 +40,9 @@
     'Enter one printable ASCII character.': '请输入一个可打印的 ASCII 字符。',
     'Row {row} / column {column}': '第 {row} 行 / 第 {column} 列',
     'Saved to collection.': '已保存到收藏。',
-    'Bubbles: {balance} o / Feed: {cost} o': '泡泡：{balance} o / 投喂：{cost} o',
+    'Fish Bubbles: {balance} o / Feed: {cost} o': '鱼泡泡：{balance} o / 投喂：{cost} o',
     'Place {name} ({stage})': '放入{name}（{stage}）',
-    'Price in bubbles': '价格（泡泡）',
+    'Price in fish bubbles': '价格（鱼泡泡）',
     'Price 0-999': '价格：0–999',
     Publish: '发布',
     'Published as {code}.': '已发布，鱼码为 {code}。',
@@ -69,7 +70,7 @@
     Recent: '最新',
     Random: '随机',
     Popular: '热门',
-    Catalog: '官方鱼',
+    'Default Fish': '默认鱼',
     'Fish code': '鱼码',
     'Enter fish code': '请输入鱼码',
     Find: '查找',
@@ -78,7 +79,7 @@
     'Connecting...': '正在连接…',
     'Request failed.': '操作失败，请重试。',
     'Could not start the game on this page.': '这个页面暂时无法启动游戏。',
-    'Could not load the official fish.': '暂时无法载入官方鱼库。',
+    'Could not load the default fish.': '暂时无法载入默认鱼。',
     'Open the online game to use the shared fish market.': '请打开在线游戏使用公共鱼市。',
     'Fish library is unavailable. Try again.': '鱼库暂时不可用，请重试。',
     'Fish library is busy. Try again.': '鱼库正忙，请重试。',
@@ -86,7 +87,7 @@
     'Browser save could not be opened.': '无法打开浏览器存档。',
     'Browser save could not be written.': '无法写入浏览器存档。',
     'Choose a spot in the aquarium.': '请在鱼缸内选择一个位置。',
-    'Not enough bubbles.': '泡泡不足',
+    'Not enough fish bubbles.': '鱼泡泡不足',
     'Choose a growth stage.': '请选择一个成长阶段。',
     'This fish cannot be placed in the tank yet.': '这条鱼暂时无法放入鱼缸。',
     'Choose a fish in the tank to collect.': '请选择鱼缸中的一条鱼来收藏。',
@@ -152,7 +153,7 @@
   }
 
   function errorText(error) {
-    const source = error?.message;
+    const source = error?.message === 'Not enough bubbles.' ? 'Not enough fish bubbles.' : error?.message;
     return t(Object.hasOwn(chinese, source) ? source : 'Request failed.');
   }
 
